@@ -1,4 +1,4 @@
-import { cloudPathStatus, judgeAnswer, moveCloudPath, nextOrderedIndex } from "./practice-logic.mjs";
+import { chooseWeightedMistake, cloudPathStatus, completeCourseLesson, courseLessonUnlocked, judgeAnswer, mistakeWeight, moveCloudPath, nextOrderedIndex, nextPhrasePosition, summarizeResults } from "./practice-logic.mjs";
 
 const ITEMS = [
   ["的", "de", "d", "e", "de"], ["一", "yi", "y", "i", "yi"], ["是", "shi", "sh", "i", "ui"],
@@ -36,8 +36,35 @@ const ITEMS = [
 
 const ARTICLE_TEXT = "我在练习双拼输入让手指记住新的节奏";
 const ARTICLE_ITEMS = [...ARTICLE_TEXT].map((character) => ITEMS.find((item) => item.character === character));
+const PHRASES = ["双拼", "输入", "手指", "练习", "新的", "节奏", "我在", "让手", "记住"];
+const PHRASE_ITEMS = PHRASES.map((phrase) => [...phrase].map((character) => ITEMS.find((item) => item.character === character)));
 const CLOUD_PATH_LENGTH = 12;
 const CLOUD_PATH_DURATION = 45;
+const COURSE_PROGRESS_KEY = "shuangpin-course-progress";
+const MISTAKE_BOOK_KEY = "shuangpin-mistake-book";
+
+const COURSE_LESSONS = [
+  { id: "initial", title: "声母基础", note: "b / p / m / f", field: "initial", values: ["b", "p", "m", "f"] },
+  { id: "final", title: "韵母基础", note: "a / e / o", field: "final", values: ["a", "e", "o"] },
+  { id: "zero", title: "零声母", note: "一 / 我 / 有 / 无", characters: ["一", "我", "有", "无"] },
+  { id: "common", title: "常用组合", note: "zh / ch / sh / r", field: "initial", values: ["zh", "ch", "sh", "r"] }
+];
+
+function loadStored(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback));
+  } catch {
+    return fallback;
+  }
+}
+
+function saveStored(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Local-only progress is best effort when storage is unavailable.
+  }
+}
 
 const KEY_ROWS = [
   [["q", "iu"], ["w", "ei"], ["e", "e"], ["r", "uan"], ["t", "ue"], ["y", "un"], ["u", "sh / u"], ["i", "ch / i"], ["o", "uo / o"], ["p", "ie"]],
@@ -58,6 +85,16 @@ const state = {
   gameStreak: 0,
   gameLastInput: "",
   gameTimer: null,
+  courseLessonId: COURSE_LESSONS[0].id,
+  courseIndex: 0,
+  courseRunning: false,
+  courseCompleted: loadStored(COURSE_PROGRESS_KEY, []),
+  phraseIndex: 0,
+  phraseCharacterIndex: 0,
+  phraseRunning: false,
+  phraseFinished: false,
+  mistakes: loadStored(MISTAKE_BOOK_KEY, []),
+  practiceSource: "normal",
   completed: 0,
   attempts: 0,
   correct: 0,
@@ -77,6 +114,13 @@ const questionCount = $("#question-count");
 const modeButtons = [...document.querySelectorAll(".mode-button")];
 const formButtons = [...document.querySelectorAll(".form-button")];
 const singleModes = $("#single-modes");
+const courseProgress = $("#course-progress");
+const courseLessons = $("#course-lessons");
+const courseAction = $("#course-action");
+const phraseProgress = $("#phrase-progress");
+const phraseProgressText = $("#phrase-progress-text");
+const phraseText = $("#phrase-text");
+const phraseAction = $("#phrase-action");
 const articleProgress = $("#article-progress");
 const articleProgressText = $("#article-progress-text");
 const articleProgressBar = $("#article-progress-bar");
@@ -93,6 +137,10 @@ const gamePosition = $("#game-position");
 const gameTime = $("#game-time");
 const gameStreak = $("#game-streak");
 const gameAction = $("#game-action");
+const mistakeList = $("#mistake-list");
+const mistakeEmpty = $("#mistake-empty");
+const retryMistakes = $("#retry-mistakes");
+const clearMistakes = $("#clear-mistakes");
 
 function currentItems() {
   if (state.mode === "initial") return ITEMS.filter((item) => item.initial === state.question.initial);
@@ -109,6 +157,84 @@ function pickQuestion({ resetIndex = false } = {}) {
     state.question = list[state.index % list.length] || ITEMS[0];
   }
   renderQuestion();
+}
+
+function currentCourseLesson() {
+  return COURSE_LESSONS.find((lesson) => lesson.id === state.courseLessonId) || COURSE_LESSONS[0];
+}
+
+function courseItems(lesson = currentCourseLesson()) {
+  if (lesson.characters) return ITEMS.filter((item) => lesson.characters.includes(item.character));
+  return ITEMS.filter((item) => lesson.values.includes(item[lesson.field]));
+}
+
+function renderCourse() {
+  const lessonIds = COURSE_LESSONS.map((lesson) => lesson.id);
+  courseLessons.innerHTML = COURSE_LESSONS.map((lesson) => {
+    const done = state.courseCompleted.includes(lesson.id);
+    const unlocked = courseLessonUnlocked(state.courseCompleted, lessonIds, lesson.id);
+    const current = lesson.id === state.courseLessonId;
+    const status = done ? "已完成" : unlocked ? "可开始" : "待解锁";
+    return `<button class="course-lesson${done ? " is-done" : ""}${current ? " is-current" : ""}" type="button" data-lesson="${lesson.id}"${unlocked ? "" : " disabled"}>
+      <strong>${lesson.title}</strong><span>${lesson.note}</span><small>${status}</small>
+    </button>`;
+  }).join("");
+  courseLessons.querySelectorAll(".course-lesson:not(:disabled)").forEach((button) => {
+    button.addEventListener("click", () => selectCourseLesson(button.dataset.lesson));
+  });
+  const selected = currentCourseLesson();
+  courseAction.hidden = false;
+  courseAction.disabled = state.courseRunning;
+  courseAction.textContent = state.courseRunning ? "课程进行中" : state.courseCompleted.includes(selected.id) ? "再练本组" : "开始本组";
+}
+
+function selectCourseLesson(lessonId) {
+  if (!courseLessonUnlocked(state.courseCompleted, COURSE_LESSONS.map((lesson) => lesson.id), lessonId)) return;
+  state.courseLessonId = lessonId;
+  state.courseIndex = 0;
+  state.courseRunning = false;
+  state.question = courseItems()[0] || ITEMS[0];
+  input.disabled = true;
+  renderCourse();
+  renderQuestion();
+  setFeedback(`已选择${currentCourseLesson().title}，点击开始本组。`, "");
+}
+
+function startCourseLesson() {
+  state.courseRunning = true;
+  state.courseIndex = 0;
+  state.question = courseItems()[0] || ITEMS[0];
+  input.disabled = false;
+  renderCourse();
+  renderQuestion();
+  setFeedback(`${currentCourseLesson().title}开始，输入当前练习题的编码。`, "");
+  input.focus();
+}
+
+function currentPhraseItems() {
+  return PHRASE_ITEMS[state.phraseIndex] || PHRASE_ITEMS[0];
+}
+
+function renderPhrase() {
+  const items = currentPhraseItems();
+  phraseProgressText.textContent = `${state.phraseIndex + 1} / ${PHRASE_ITEMS.length} 词组`;
+  phraseText.innerHTML = items.map((item, index) => `<span class="${index < state.phraseCharacterIndex ? "done" : index === state.phraseCharacterIndex && !state.phraseFinished ? "current" : ""}">${item.character}</span>`).join("");
+  phraseAction.hidden = false;
+  phraseAction.disabled = state.phraseRunning;
+  phraseAction.textContent = state.phraseRunning ? "词组进行中" : state.phraseFinished ? "再练词组" : "开始词组";
+}
+
+function startPhrase() {
+  state.phraseIndex = 0;
+  state.phraseCharacterIndex = 0;
+  state.phraseRunning = true;
+  state.phraseFinished = false;
+  state.question = currentPhraseItems()[0];
+  input.disabled = false;
+  renderPhrase();
+  renderQuestion();
+  setFeedback("词组开始，按顺序输入两个汉字的编码。", "");
+  input.focus();
 }
 
 function renderArticle() {
@@ -146,7 +272,15 @@ function renderQuestion() {
   character.textContent = state.question.character;
   pinyin.textContent = state.question.pinyin;
   targetCode.textContent = $("#hint-toggle").checked ? state.question.code : "";
-  if (state.form === "article") {
+  if (state.form === "phrase") {
+    modeLabel.textContent = "词组练习";
+    questionCount.textContent = `${state.phraseCharacterIndex + 1} / 2 字`;
+    renderPhrase();
+  } else if (state.form === "course") {
+    modeLabel.textContent = currentCourseLesson().title;
+    questionCount.textContent = `${state.courseIndex + 1} / ${courseItems().length} 题`;
+    renderCourse();
+  } else if (state.form === "article") {
     modeLabel.textContent = "文章练习";
     questionCount.textContent = `第 ${Math.min(state.articleIndex + 1, ARTICLE_ITEMS.length)} / ${ARTICLE_ITEMS.length} 字`;
     renderArticle();
@@ -155,7 +289,7 @@ function renderQuestion() {
     questionCount.textContent = state.gameRunning ? "随机题目" : "准备开始";
     updateGameStatus();
   } else {
-    modeLabel.textContent = { ordered: "顺序模式", random: "随机模式", initial: "声母模式", final: "韵母模式" }[state.mode];
+    modeLabel.textContent = state.practiceSource === "mistakes" ? "弱项再练" : { ordered: "顺序模式", random: "随机模式", initial: "声母模式", final: "韵母模式" }[state.mode];
     questionCount.textContent = `第 ${state.mode === "random" ? "?" : (state.index % currentItems().length) + 1} 题`;
   }
   renderKeyboard();
@@ -167,9 +301,76 @@ function renderKeyboard() {
   keyboard.innerHTML = KEY_ROWS.map((row) => `<div class="keyboard-row">${row.map(([key, hint]) => `<div class="key${targetKeys.has(key) ? " target" : ""}" data-key="${key}"><span class="key-label">${key}</span><span class="key-hint">${hint}</span></div>`).join("")}</div>`).join("");
 }
 
+function activeMistakes() {
+  return state.mistakes.filter((mistake) => mistake.errors > 0);
+}
+
+function weakestMistake() {
+  return [...activeMistakes()].sort((left, right) => mistakeWeight(right) - mistakeWeight(left))[0] || null;
+}
+
+function formatMistakeTime(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString("zh-CN");
+}
+
+function renderMistakeBook() {
+  const entries = [...activeMistakes()].sort((left, right) => mistakeWeight(right) - mistakeWeight(left));
+  mistakeEmpty.hidden = entries.length > 0;
+  retryMistakes.disabled = entries.length === 0;
+  clearMistakes.disabled = entries.length === 0;
+  mistakeList.innerHTML = entries.map((mistake) => `<li class="mistake-entry">
+    <div><strong>${mistake.character}</strong><code>${mistake.code}</code></div>
+    <span>错误 ${mistake.errors} 次 · 尝试 ${mistake.attempts} 次</span>
+    <small>最近错误：${formatMistakeTime(mistake.lastError)}</small>
+  </li>`).join("");
+  $("#weakest").textContent = entries[0]?.character || "—";
+}
+
+function recordAttempt(item, correct) {
+  const key = `${item.character}:${item.code}`;
+  const existing = state.mistakes.find((mistake) => mistake.key === key);
+  if (!existing && correct) return;
+  const next = existing ? { ...existing } : { key, character: item.character, code: item.code, errors: 0, attempts: 0, lastError: "" };
+  next.attempts += 1;
+  if (!correct) {
+    next.errors += 1;
+    next.lastError = new Date().toISOString();
+  }
+  state.mistakes = existing ? state.mistakes.map((mistake) => mistake.key === key ? next : mistake) : [...state.mistakes, next];
+  saveStored(MISTAKE_BOOK_KEY, state.mistakes);
+  renderMistakeBook();
+}
+
+function startMistakePractice() {
+  const selected = chooseWeightedMistake(activeMistakes(), Math.random());
+  if (!selected) {
+    setFeedback("错项本还是空的，先完成一次错误输入。", "");
+    return;
+  }
+  setForm("single");
+  state.practiceSource = "mistakes";
+  state.question = ITEMS.find((item) => item.character === selected.character && item.code === selected.code) || ITEMS[0];
+  renderQuestion();
+  setFeedback(`弱项再练：优先练习${selected.character}（${selected.code}）。`, "");
+  input.focus();
+}
+
+function clearMistakeBook() {
+  state.mistakes = [];
+  saveStored(MISTAKE_BOOK_KEY, state.mistakes);
+  renderMistakeBook();
+  updateStats();
+  setFeedback("错项本已清空。", "success");
+}
+
 function updateStats() {
-  $("#completed").textContent = state.completed;
-  $("#accuracy").textContent = state.attempts ? `${Math.round((state.correct / state.attempts) * 100)}%` : "—";
+  const summary = summarizeResults({ completed: state.completed, attempts: state.attempts, correct: state.correct });
+  $("#completed").textContent = summary.completed;
+  $("#attempts").textContent = summary.attempts;
+  $("#accuracy").textContent = summary.accuracy === null ? "—" : `${summary.accuracy}%`;
+  $("#errors").textContent = summary.errors;
+  $("#weakest").textContent = weakestMistake()?.character || "—";
   $("#streak").textContent = state.streak;
   const minutes = state.startedAt ? Math.max((Date.now() - state.startedAt) / 60000, 1 / 60) : 0;
   $("#speed").textContent = state.completed && minutes ? Math.round(state.completed / minutes) : 0;
@@ -186,6 +387,12 @@ function clearGameTimer() {
 }
 
 function nextSingleQuestion() {
+  if (state.practiceSource === "mistakes") {
+    const selected = chooseWeightedMistake(activeMistakes(), Math.random());
+    state.question = ITEMS.find((item) => item.character === selected?.character && item.code === selected?.code) || ITEMS[0];
+    renderQuestion();
+    return;
+  }
   if (state.mode !== "random") state.index = nextOrderedIndex(state.index, currentItems().length);
   pickQuestion();
 }
@@ -254,7 +461,48 @@ function handleCorrectAnswer() {
   state.correct += 1;
   state.completed += 1;
   state.streak += 1;
-  if (state.form === "article") {
+  if (state.form === "phrase") {
+    const position = nextPhrasePosition(state.phraseIndex, state.phraseCharacterIndex, currentPhraseItems().length, PHRASE_ITEMS.length);
+    state.phraseIndex = position.phraseIndex;
+    state.phraseCharacterIndex = position.characterIndex;
+    input.value = "";
+    if (position.allComplete) {
+      state.phraseRunning = false;
+      state.phraseFinished = true;
+      input.disabled = true;
+      state.question = currentPhraseItems()[0];
+      renderQuestion();
+      setFeedback("词组练习完成！可以再练一遍。", "success");
+    } else {
+      state.question = currentPhraseItems()[state.phraseCharacterIndex];
+      renderQuestion();
+      setFeedback(position.phraseComplete ? "词组完成，进入下一词组。" : "正确，继续下一个字。", "success");
+      input.focus();
+    }
+    updateStats();
+  } else if (state.form === "course") {
+    const items = courseItems();
+    state.courseIndex += 1;
+    input.value = "";
+    if (state.courseIndex >= items.length) {
+      const result = completeCourseLesson(state.courseCompleted, state.courseLessonId, COURSE_LESSONS.map((lesson) => lesson.id));
+      state.courseCompleted = result.completed;
+      saveStored(COURSE_PROGRESS_KEY, state.courseCompleted);
+      state.courseRunning = false;
+      state.courseIndex = 0;
+      state.question = items[0] || ITEMS[0];
+      input.disabled = true;
+      renderCourse();
+      renderQuestion();
+      setFeedback(`${currentCourseLesson().title}完成！下一组已解锁。`, "success");
+    } else {
+      state.question = items[state.courseIndex];
+      renderQuestion();
+      setFeedback("正确，继续下一题。", "success");
+      input.focus();
+    }
+    updateStats();
+  } else if (state.form === "article") {
     state.articleIndex += 1;
     if (state.articleIndex >= ARTICLE_ITEMS.length) finishArticle();
     else {
@@ -309,18 +557,21 @@ function handleWrongAnswer(answer) {
 }
 
 function handleInput() {
-  if (state.form === "game" && !state.gameRunning) return;
+  if ((state.form === "game" && !state.gameRunning) || (state.form === "course" && !state.courseRunning) || (state.form === "phrase" && !state.phraseRunning)) return;
   input.value = input.value.toLowerCase().replace(/[^a-z;]/g, "").slice(0, 2);
   if (input.value.length < 2) return;
   const answer = input.value;
   state.startedAt ||= Date.now();
   state.attempts += 1;
   state.gameLastInput = answer;
-  if (judgeAnswer(answer, state.question.code).correct) handleCorrectAnswer();
+  const correct = judgeAnswer(answer, state.question.code).correct;
+  recordAttempt(state.question, correct);
+  if (correct) handleCorrectAnswer();
   else handleWrongAnswer(answer);
 }
 
 function setMode(mode) {
+  state.practiceSource = "normal";
   state.mode = mode;
   state.index = 0;
   modeButtons.forEach((button) => {
@@ -337,30 +588,52 @@ function setMode(mode) {
 function setForm(form) {
   clearGameTimer();
   state.form = form;
+  state.practiceSource = "normal";
   state.gameRunning = false;
+  state.courseRunning = false;
+  state.phraseRunning = false;
+  state.phraseFinished = false;
   state.gameLastInput = "";
   formButtons.forEach((button) => {
     const active = button.dataset.form === form;
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-  practiceTitle.textContent = { single: "单字练习", article: "文章练习", game: "鹤行云路" }[form];
+  practiceTitle.textContent = { single: "单字练习", course: "编码课程", phrase: "词组练习", article: "文章练习", game: "鹤行云路" }[form];
   singleModes.hidden = form !== "single";
+  courseProgress.hidden = form !== "course";
+  phraseProgress.hidden = form !== "phrase";
   articleProgress.hidden = form !== "article";
   gameStatus.hidden = form !== "game";
   cloudPath.hidden = form !== "game";
   wingInput.hidden = form !== "game";
   articleAction.hidden = true;
+  courseAction.hidden = form !== "course";
+  phraseAction.hidden = form !== "phrase";
   gameAction.hidden = form !== "game";
   gameAction.disabled = false;
   gameAction.textContent = "开始鹤行云路";
-  input.disabled = form === "game";
+  input.disabled = form === "game" || form === "course" || form === "phrase";
   input.value = "";
   updateWingSlots();
   if (form === "single") {
     pickQuestion({ resetIndex: true });
     setFeedback("准备好了吗？输入上面的汉字编码。", "");
     input.focus();
+  } else if (form === "course") {
+    state.courseLessonId = COURSE_LESSONS.find((lesson) => !state.courseCompleted.includes(lesson.id))?.id || COURSE_LESSONS[0].id;
+    state.courseIndex = 0;
+    state.question = courseItems()[0] || ITEMS[0];
+    renderCourse();
+    renderQuestion();
+    setFeedback("选择一个可开始的课程组，建立编码记忆。", "");
+  } else if (form === "phrase") {
+    state.phraseIndex = 0;
+    state.phraseCharacterIndex = 0;
+    state.question = currentPhraseItems()[0];
+    renderPhrase();
+    renderQuestion();
+    setFeedback("选择开始，按顺序完成每个双字词。", "");
   } else if (form === "article") {
     state.articleIndex = 0;
     state.articleFinished = false;
@@ -383,7 +656,11 @@ formButtons.forEach((button) => button.addEventListener("click", () => setForm(b
 modeButtons.forEach((button) => button.addEventListener("click", () => setMode(button.dataset.mode)));
 $("#hint-toggle").addEventListener("change", renderQuestion);
 articleAction.addEventListener("click", restartArticle);
+courseAction.addEventListener("click", startCourseLesson);
+phraseAction.addEventListener("click", startPhrase);
 gameAction.addEventListener("click", startGame);
+retryMistakes.addEventListener("click", startMistakePractice);
+clearMistakes.addEventListener("click", clearMistakeBook);
 input.addEventListener("input", () => {
   updateWingSlots();
   handleInput();
@@ -398,4 +675,5 @@ input.addEventListener("keydown", (event) => {
 });
 window.setInterval(updateStats, 1000);
 setForm("single");
+renderMistakeBook();
 updateStats();

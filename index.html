@@ -37,8 +37,10 @@
 
       <section class="form-tabs" role="group" aria-label="练习形式">
         <button class="form-button is-active" type="button" data-form="single" aria-pressed="true">单字</button>
+        <button class="form-button" type="button" data-form="course" aria-pressed="false">课程</button>
+        <button class="form-button" type="button" data-form="phrase" aria-pressed="false">词组</button>
         <button class="form-button" type="button" data-form="article" aria-pressed="false">文章</button>
-        <button class="form-button" type="button" data-form="game" aria-pressed="false">游戏</button>
+        <button class="form-button" type="button" data-form="game" aria-pressed="false">鹤行云路</button>
       </section>
 
       <section class="stats" aria-label="练习成绩">
@@ -48,9 +50,24 @@
           <small>个汉字</small>
         </div>
         <div class="stat-card">
+          <span>尝试</span>
+          <strong id="attempts">0</strong>
+          <small>输入次数</small>
+        </div>
+        <div class="stat-card">
           <span>准确率</span>
           <strong id="accuracy">—</strong>
           <small>先保证正确</small>
+        </div>
+        <div class="stat-card">
+          <span>错误数</span>
+          <strong id="errors">0</strong>
+          <small>需要复习</small>
+        </div>
+        <div class="stat-card">
+          <span>薄弱项</span>
+          <strong id="weakest">—</strong>
+          <small>错项本优先</small>
         </div>
         <div class="stat-card">
           <span>连击</span>
@@ -89,6 +106,22 @@
             <span id="mode-label">顺序模式</span>
             <span id="question-count">第 1 题</span>
           </div>
+          <div id="course-progress" class="course-progress" hidden>
+            <div class="article-progress-head">
+              <span>编码课程</span>
+              <strong>按组解锁</strong>
+            </div>
+            <div id="course-lessons" class="course-lessons" aria-label="编码课程组"></div>
+            <button id="course-action" class="action-button" type="button" hidden>开始本组</button>
+          </div>
+          <div id="phrase-progress" class="phrase-progress" hidden>
+            <div class="article-progress-head">
+              <span>词组进度</span>
+              <strong id="phrase-progress-text">1 / 9 词组</strong>
+            </div>
+            <div id="phrase-text" class="phrase-text" aria-label="当前词组"></div>
+            <button id="phrase-action" class="action-button" type="button" hidden>开始词组</button>
+          </div>
           <div id="article-progress" class="article-progress" hidden>
             <div class="article-progress-head">
               <span>文章进度</span>
@@ -123,6 +156,21 @@
           </label>
           <p id="feedback" class="feedback" role="status" aria-live="polite">准备好了吗？输入上面的汉字编码。</p>
         </div>
+      </section>
+
+      <section class="mistake-panel" aria-labelledby="mistake-title">
+        <div class="panel-heading compact">
+          <div>
+            <p class="section-kicker">REVIEW NEXT</p>
+            <h2 id="mistake-title">错项本</h2>
+          </div>
+          <div class="mistake-actions">
+            <button id="retry-mistakes" class="text-button" type="button" disabled>弱项再练</button>
+            <button id="clear-mistakes" class="text-button" type="button" disabled>清空</button>
+          </div>
+        </div>
+        <p id="mistake-empty" class="empty-note">还没有错项，输入错误后会在这里留下复习线索。</p>
+        <ul id="mistake-list" class="mistake-list" aria-label="错项记录"></ul>
       </section>
 
       <section class="keyboard-panel" aria-labelledby="keyboard-title">

@@ -18,3 +18,52 @@ export function cloudPathStatus(position, secondsLeft, total = 12) {
   if (secondsLeft <= 0) return "lost";
   return "playing";
 }
+
+export function courseLessonUnlocked(completedIds, lessonIds, lessonId) {
+  const index = lessonIds.indexOf(lessonId);
+  return index === 0 || completedIds.includes(lessonIds[index - 1]);
+}
+
+export function completeCourseLesson(completedIds, lessonId, lessonIds) {
+  const completed = lessonIds.filter((id) => completedIds.includes(id) || id === lessonId);
+  return { completed, nextLesson: lessonIds.find((id) => !completed.includes(id)) || null };
+}
+
+export function nextPhrasePosition(phraseIndex, characterIndex, phraseLength, phraseCount) {
+  if (characterIndex + 1 < phraseLength) {
+    return { phraseIndex, characterIndex: characterIndex + 1, phraseComplete: false, allComplete: false };
+  }
+  const nextIndex = phraseIndex + 1;
+  return {
+    phraseIndex: Math.min(nextIndex, Math.max(phraseCount - 1, 0)),
+    characterIndex: 0,
+    phraseComplete: true,
+    allComplete: nextIndex >= phraseCount
+  };
+}
+
+export function summarizeResults({ completed, attempts, correct }) {
+  const safeAttempts = Math.max(0, attempts);
+  const safeCorrect = Math.max(0, Math.min(correct, safeAttempts));
+  return {
+    completed,
+    attempts: safeAttempts,
+    accuracy: safeAttempts ? Math.round((safeCorrect / safeAttempts) * 100) : null,
+    errors: safeAttempts - safeCorrect
+  };
+}
+
+export function mistakeWeight({ errors, attempts }) {
+  const errorRate = attempts > 0 ? errors / attempts : 0;
+  return 1 + (errors * 2) + errorRate;
+}
+
+export function chooseWeightedMistake(items, random = 0) {
+  if (!items.length) return null;
+  const total = items.reduce((sum, item) => sum + mistakeWeight(item), 0);
+  let cursor = Math.min(Math.max(random, 0), 0.999999) * total;
+  return items.find((item) => {
+    cursor -= mistakeWeight(item);
+    return cursor < 0;
+  }) || items[items.length - 1];
+}
