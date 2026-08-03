@@ -1,4 +1,4 @@
-import { judgeAnswer, nextOrderedIndex } from "./practice-logic.mjs";
+import { judgeAnswer, nextOrderedIndex, scoreGameAnswer } from "./practice-logic.mjs";
 
 const ITEMS = [
   ["的", "de", "d", "e", "de"], ["一", "yi", "y", "i", "yi"], ["是", "shi", "sh", "i", "ui"],
@@ -26,8 +26,16 @@ const ITEMS = [
   ["反", "fan", "f", "an", "fj"], ["本", "ben", "b", "en", "bf"], ["分", "fen", "f", "en", "ff"],
   ["见", "jian", "j", "ian", "jm"], ["主", "zhu", "zh", "u", "vu"], ["无", "wu", "w", "u", "wu"],
   ["相", "xiang", "x", "iang", "xl"], ["把", "ba", "b", "a", "ba"], ["定", "ding", "d", "ing", "dk"],
-  ["结", "jie", "j", "ie", "jp"], ["意", "yi", "y", "i", "yi"]
+  ["结", "jie", "j", "ie", "jp"], ["意", "yi", "y", "i", "yi"], ["练", "lian", "l", "ian", "lm"],
+  ["习", "xi", "x", "i", "xi"], ["双", "shuang", "sh", "uang", "ul"], ["拼", "pin", "p", "in", "pb"],
+  ["输", "shu", "sh", "u", "uu"], ["入", "ru", "r", "u", "ru"], ["让", "rang", "r", "ang", "rh"],
+  ["手", "shou", "sh", "ou", "uz"], ["指", "zhi", "zh", "i", "vi"], ["记", "ji", "j", "i", "ji"],
+  ["住", "zhu", "zh", "u", "vu"], ["新", "xin", "x", "in", "xb"], ["节", "jie", "j", "ie", "jp"],
+  ["奏", "zou", "z", "ou", "zz"]
 ].map(([character, pinyin, initial, final, code]) => ({ character, pinyin, initial, final, code }));
+
+const ARTICLE_TEXT = "我在练习双拼输入让手指记住新的节奏";
+const ARTICLE_ITEMS = [...ARTICLE_TEXT].map((character) => ITEMS.find((item) => item.character === character));
 
 const KEY_ROWS = [
   [["q", "iu"], ["w", "ei"], ["e", "e"], ["r", "uan"], ["t", "ue"], ["y", "un"], ["u", "sh / u"], ["i", "ch / i"], ["o", "uo / o"], ["p", "ie"]],
@@ -36,9 +44,17 @@ const KEY_ROWS = [
 ];
 
 const state = {
+  form: "single",
   mode: "ordered",
   index: 0,
   question: ITEMS[0],
+  articleIndex: 0,
+  articleFinished: false,
+  gameRunning: false,
+  gameRemaining: 60,
+  gameScore: 0,
+  gameStreak: 0,
+  gameTimer: null,
   completed: 0,
   attempts: 0,
   correct: 0,
@@ -52,9 +68,22 @@ const pinyin = $("#pinyin");
 const targetCode = $("#target-code");
 const input = $("#code-input");
 const feedback = $("#feedback");
+const practiceTitle = $("#practice-title");
 const modeLabel = $("#mode-label");
 const questionCount = $("#question-count");
 const modeButtons = [...document.querySelectorAll(".mode-button")];
+const formButtons = [...document.querySelectorAll(".form-button")];
+const singleModes = $("#single-modes");
+const articleProgress = $("#article-progress");
+const articleProgressText = $("#article-progress-text");
+const articleProgressBar = $("#article-progress-bar");
+const articleText = $("#article-text");
+const articleAction = $("#article-action");
+const gameScoreboard = $("#game-scoreboard");
+const gameTime = $("#game-time");
+const gameScore = $("#game-score");
+const gameStreak = $("#game-streak");
+const gameAction = $("#game-action");
 
 function currentItems() {
   if (state.mode === "initial") return ITEMS.filter((item) => item.initial === state.question.initial);
@@ -73,11 +102,38 @@ function pickQuestion({ resetIndex = false } = {}) {
   renderQuestion();
 }
 
+function renderArticle() {
+  const completed = Math.min(state.articleIndex, ARTICLE_ITEMS.length);
+  articleProgressText.textContent = `${completed} / ${ARTICLE_ITEMS.length}`;
+  articleProgressBar.style.width = `${(completed / ARTICLE_ITEMS.length) * 100}%`;
+  articleText.innerHTML = ARTICLE_ITEMS.map((item, index) => {
+    const status = index < completed ? "done" : index === state.articleIndex && !state.articleFinished ? "current" : "";
+    return `<span class="${status}">${item.character}</span>`;
+  }).join("");
+}
+
+function updateGameScoreboard() {
+  gameTime.textContent = state.gameRemaining;
+  gameScore.textContent = state.gameScore;
+  gameStreak.textContent = state.gameStreak;
+}
+
 function renderQuestion() {
   character.textContent = state.question.character;
   pinyin.textContent = state.question.pinyin;
   targetCode.textContent = $("#hint-toggle").checked ? state.question.code : "";
-  questionCount.textContent = `第 ${state.mode === "random" ? "?" : (state.index % currentItems().length) + 1} 题`;
+  if (state.form === "article") {
+    modeLabel.textContent = "文章练习";
+    questionCount.textContent = `第 ${Math.min(state.articleIndex + 1, ARTICLE_ITEMS.length)} / ${ARTICLE_ITEMS.length} 字`;
+    renderArticle();
+  } else if (state.form === "game") {
+    modeLabel.textContent = "限时冲刺";
+    questionCount.textContent = state.gameRunning ? "随机题目" : "准备开始";
+    updateGameScoreboard();
+  } else {
+    modeLabel.textContent = { ordered: "顺序模式", random: "随机模式", initial: "声母模式", final: "韵母模式" }[state.mode];
+    questionCount.textContent = `第 ${state.mode === "random" ? "?" : (state.index % currentItems().length) + 1} 题`;
+  }
   renderKeyboard();
 }
 
@@ -100,31 +156,134 @@ function setFeedback(message, type = "") {
   feedback.className = `feedback${type ? ` is-${type}` : ""}`;
 }
 
-function nextQuestion() {
+function clearGameTimer() {
+  if (state.gameTimer) window.clearInterval(state.gameTimer);
+  state.gameTimer = null;
+}
+
+function nextSingleQuestion() {
   if (state.mode !== "random") state.index = nextOrderedIndex(state.index, currentItems().length);
   pickQuestion();
 }
 
+function finishArticle() {
+  state.articleIndex = ARTICLE_ITEMS.length;
+  state.articleFinished = true;
+  input.disabled = true;
+  articleAction.hidden = false;
+  renderQuestion();
+  setFeedback("文章完成！可以重新开始一遍。", "success");
+  updateStats();
+}
+
+function restartArticle() {
+  state.articleIndex = 0;
+  state.articleFinished = false;
+  state.question = ARTICLE_ITEMS[0];
+  input.disabled = false;
+  input.value = "";
+  articleAction.hidden = true;
+  renderQuestion();
+  setFeedback("文章已重新开始，输入当前汉字的双拼编码。", "");
+  input.focus();
+}
+
+function startGame() {
+  clearGameTimer();
+  state.form = "game";
+  state.gameRunning = true;
+  state.gameRemaining = 60;
+  state.gameScore = 0;
+  state.gameStreak = 0;
+  state.question = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+  state.startedAt = Date.now();
+  gameAction.disabled = true;
+  gameAction.textContent = "挑战进行中";
+  input.disabled = false;
+  input.value = "";
+  renderQuestion();
+  setFeedback("挑战开始，输入双拼编码。", "");
+  input.focus();
+  state.gameTimer = window.setInterval(() => {
+    state.gameRemaining -= 1;
+    updateGameScoreboard();
+    if (state.gameRemaining <= 0) finishGame();
+  }, 1000);
+}
+
+function finishGame() {
+  clearGameTimer();
+  state.gameRunning = false;
+  state.gameRemaining = 0;
+  input.disabled = true;
+  gameAction.disabled = false;
+  gameAction.textContent = "再来一局";
+  updateGameScoreboard();
+  setFeedback(`时间到！得分 ${state.gameScore}，连击 ${state.gameStreak}。`, "success");
+  updateStats();
+}
+
+function handleCorrectAnswer() {
+  state.correct += 1;
+  state.completed += 1;
+  state.streak += 1;
+  if (state.form === "article") {
+    state.articleIndex += 1;
+    if (state.articleIndex >= ARTICLE_ITEMS.length) finishArticle();
+    else {
+      state.question = ARTICLE_ITEMS[state.articleIndex];
+      input.value = "";
+      renderQuestion();
+      setFeedback("正确，继续下一字。", "success");
+      input.focus();
+      updateStats();
+    }
+  } else if (state.form === "game") {
+    const score = scoreGameAnswer(true, state.gameScore, state.gameStreak);
+    state.gameScore = score.score;
+    state.gameStreak = score.streak;
+    state.question = ITEMS[Math.floor(Math.random() * ITEMS.length)];
+    input.value = "";
+    renderQuestion();
+    setFeedback("正确！继续冲刺。", "success");
+    input.focus();
+    updateStats();
+  } else {
+    const formAtAnswer = state.form;
+    setFeedback("正确！下一题准备好。", "success");
+    updateStats();
+    window.setTimeout(() => {
+      if (state.form !== formAtAnswer) return;
+      input.value = "";
+      nextSingleQuestion();
+      setFeedback("继续保持这个节奏。", "success");
+      input.focus();
+    }, 330);
+  }
+}
+
+function handleWrongAnswer(answer) {
+  state.streak = 0;
+  if (state.form === "game") {
+    const score = scoreGameAnswer(false, state.gameScore, state.gameStreak);
+    state.gameScore = score.score;
+    state.gameStreak = score.streak;
+    updateGameScoreboard();
+  }
+  input.value = "";
+  setFeedback(`再试一次：${answer} 不是正确编码。`, "error");
+  updateStats();
+}
+
 function handleInput() {
+  if (state.form === "game" && !state.gameRunning) return;
   input.value = input.value.toLowerCase().replace(/[^a-z;]/g, "").slice(0, 2);
   if (input.value.length < 2) return;
   const answer = input.value;
   state.startedAt ||= Date.now();
   state.attempts += 1;
-  if (judgeAnswer(answer, state.question.code).correct) {
-    state.correct += 1;
-    state.completed += 1;
-    state.streak += 1;
-    setFeedback("正确！下一题准备好。", "success");
-    updateStats();
-    window.setTimeout(() => { input.value = ""; nextQuestion(); setFeedback("继续保持这个节奏。", "success"); input.focus(); }, 330);
-  } else {
-    state.streak = 0;
-    input.value = "";
-    setFeedback(`再试一次：${answer} 不是正确编码。`, "error");
-    updateStats();
-  }
-  updateStats();
+  if (judgeAnswer(answer, state.question.code).correct) handleCorrectAnswer();
+  else handleWrongAnswer(answer);
 }
 
 function setMode(mode) {
@@ -135,15 +294,58 @@ function setMode(mode) {
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-  modeLabel.textContent = { ordered: "顺序模式", random: "随机模式", initial: "声母模式", final: "韵母模式" }[mode];
   pickQuestion({ resetIndex: true });
   input.value = "";
   setFeedback("模式已切换，输入当前汉字的双拼编码。", "");
   input.focus();
 }
 
+function setForm(form) {
+  clearGameTimer();
+  state.form = form;
+  state.gameRunning = false;
+  formButtons.forEach((button) => {
+    const active = button.dataset.form === form;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  practiceTitle.textContent = { single: "单字练习", article: "文章练习", game: "限时冲刺" }[form];
+  singleModes.hidden = form !== "single";
+  articleProgress.hidden = form !== "article";
+  gameScoreboard.hidden = form !== "game";
+  articleAction.hidden = true;
+  gameAction.hidden = form !== "game";
+  gameAction.disabled = false;
+  gameAction.textContent = "开始 60 秒挑战";
+  input.disabled = form === "game";
+  input.value = "";
+  if (form === "single") {
+    pickQuestion({ resetIndex: true });
+    setFeedback("准备好了吗？输入上面的汉字编码。", "");
+    input.focus();
+  } else if (form === "article") {
+    state.articleIndex = 0;
+    state.articleFinished = false;
+    state.question = ARTICLE_ITEMS[0];
+    input.disabled = false;
+    renderQuestion();
+    setFeedback("文章已准备好，输入当前汉字的双拼编码。", "");
+    input.focus();
+  } else {
+    state.gameRemaining = 60;
+    state.gameScore = 0;
+    state.gameStreak = 0;
+    state.question = ITEMS[0];
+    renderQuestion();
+    setFeedback("点击开始，进行 60 秒限时冲刺。", "");
+  }
+}
+
+formButtons.forEach((button) => button.addEventListener("click", () => setForm(button.dataset.form)));
 modeButtons.forEach((button) => button.addEventListener("click", () => setMode(button.dataset.mode)));
 $("#hint-toggle").addEventListener("change", renderQuestion);
+articleAction.addEventListener("click", restartArticle);
+gameAction.addEventListener("click", startGame);
 input.addEventListener("input", handleInput);
 input.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
@@ -154,5 +356,5 @@ input.addEventListener("keydown", (event) => {
   }
 });
 window.setInterval(updateStats, 1000);
-renderQuestion();
+setForm("single");
 updateStats();

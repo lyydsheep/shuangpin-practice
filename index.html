@@ -35,6 +35,12 @@
         </div>
       </section>
 
+      <section class="form-tabs" role="group" aria-label="练习形式">
+        <button class="form-button is-active" type="button" data-form="single" aria-pressed="true">单字</button>
+        <button class="form-button" type="button" data-form="article" aria-pressed="false">文章</button>
+        <button class="form-button" type="button" data-form="game" aria-pressed="false">游戏</button>
+      </section>
+
       <section class="stats" aria-label="练习成绩">
         <div class="stat-card stat-primary">
           <span>已完成</span>
@@ -71,7 +77,7 @@
           </label>
         </div>
 
-        <div class="mode-tabs" role="group" aria-label="练习模式">
+        <div id="single-modes" class="mode-tabs" role="group" aria-label="单字练习模式">
           <button class="mode-button is-active" type="button" data-mode="ordered" aria-pressed="true">顺序</button>
           <button class="mode-button" type="button" data-mode="random" aria-pressed="false">随机</button>
           <button class="mode-button" type="button" data-mode="initial" aria-pressed="false">声母</button>
@@ -83,6 +89,21 @@
             <span id="mode-label">顺序模式</span>
             <span id="question-count">第 1 题</span>
           </div>
+          <div id="article-progress" class="article-progress" hidden>
+            <div class="article-progress-head">
+              <span>文章进度</span>
+              <strong id="article-progress-text">0 / 0</strong>
+            </div>
+            <div class="article-track" aria-hidden="true"><span id="article-progress-bar"></span></div>
+            <div id="article-text" class="article-text" aria-label="当前文章"></div>
+          </div>
+          <div id="game-scoreboard" class="game-scoreboard" role="status" aria-live="polite" hidden>
+            <div><span>倒计时</span><strong id="game-time">60</strong><small>秒</small></div>
+            <div><span>分数</span><strong id="game-score">0</strong><small>分</small></div>
+            <div><span>连击</span><strong id="game-streak">0</strong><small>次</small></div>
+          </div>
+          <button id="article-action" class="action-button" type="button" hidden>重新开始文章</button>
+          <button id="game-action" class="action-button" type="button" hidden>开始 60 秒挑战</button>
           <div class="prompt-card" aria-live="polite">
             <span class="prompt-label">请输入这个字的双拼编码</span>
             <strong class="character" id="character">的</strong>
