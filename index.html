@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="用小鹤双拼练习常用汉字，先求准，再求快。" />
+    <title>双拼练习 · 小鹤双拼</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="双拼练习首页">
+          <span class="brand-mark" aria-hidden="true">鹤</span>
+          <span>
+            <strong>双拼练习</strong>
+            <small>小鹤双拼 · 每次两键</small>
+          </span>
+        </a>
+        <div class="topbar-note" aria-label="练习原则">
+          <span class="dot" aria-hidden="true"></span>
+          先准，再快
+        </div>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">SHUANGPIN PRACTICE / 01</p>
+          <h1 id="page-title">让每个汉字，<em>只用两键。</em></h1>
+          <p class="lede">从常用字开始，按住节奏练出小鹤双拼的肌肉记忆。</p>
+        </div>
+        <div class="scheme-badge" aria-label="当前双拼方案">
+          <span>当前方案</span>
+          <strong>小鹤双拼</strong>
+        </div>
+      </section>
+
+      <section class="stats" aria-label="练习成绩">
+        <div class="stat-card stat-primary">
+          <span>已完成</span>
+          <strong id="completed">0</strong>
+          <small>个汉字</small>
+        </div>
+        <div class="stat-card">
+          <span>准确率</span>
+          <strong id="accuracy">—</strong>
+          <small>先保证正确</small>
+        </div>
+        <div class="stat-card">
+          <span>连击</span>
+          <strong id="streak">0</strong>
+          <small>连续答对</small>
+        </div>
+        <div class="stat-card">
+          <span>速度</span>
+          <strong id="speed">0</strong>
+          <small>字 / 分</small>
+        </div>
+      </section>
+
+      <section class="practice-panel" aria-labelledby="practice-title">
+        <div class="panel-heading">
+          <div>
+            <p class="section-kicker">CURRENT DRILL</p>
+            <h2 id="practice-title">单字练习</h2>
+          </div>
+          <label class="hint-toggle">
+            <input id="hint-toggle" type="checkbox" />
+            <span class="toggle" aria-hidden="true"></span>
+            <span>显示键位提示</span>
+          </label>
+        </div>
+
+        <div class="mode-tabs" role="group" aria-label="练习模式">
+          <button class="mode-button is-active" type="button" data-mode="ordered" aria-pressed="true">顺序</button>
+          <button class="mode-button" type="button" data-mode="random" aria-pressed="false">随机</button>
+          <button class="mode-button" type="button" data-mode="initial" aria-pressed="false">声母</button>
+          <button class="mode-button" type="button" data-mode="final" aria-pressed="false">韵母</button>
+        </div>
+
+        <div class="drill-area">
+          <div class="progress-line">
+            <span id="mode-label">顺序模式</span>
+            <span id="question-count">第 1 题</span>
+          </div>
+          <div class="prompt-card" aria-live="polite">
+            <span class="prompt-label">请输入这个字的双拼编码</span>
+            <strong class="character" id="character">的</strong>
+            <span class="pinyin" id="pinyin">de</span>
+            <span class="target-code" id="target-code" aria-label="目标编码"></span>
+          </div>
+          <label class="typing-field">
+            <span class="sr-only">输入双拼编码</span>
+            <input id="code-input" type="text" inputmode="latin" autocomplete="off" autocapitalize="none" maxlength="2" spellcheck="false" aria-describedby="feedback" autofocus />
+            <span class="field-suffix">按两键提交</span>
+          </label>
+          <p id="feedback" class="feedback" role="status" aria-live="polite">准备好了吗？输入上面的汉字编码。</p>
+        </div>
+      </section>
+
+      <section class="keyboard-panel" aria-labelledby="keyboard-title">
+        <div class="panel-heading compact">
+          <div>
+            <p class="section-kicker">KEYBOARD MAP</p>
+            <h2 id="keyboard-title">小鹤键位图</h2>
+          </div>
+          <p class="keyboard-help">当前目标键会高亮</p>
+        </div>
+        <div id="keyboard" class="keyboard" aria-label="小鹤双拼键位图"></div>
+        <div class="legend" aria-label="键位图图例">
+          <span><i class="legend-dot initial-dot"></i>声母</span>
+          <span><i class="legend-dot final-dot"></i>韵母</span>
+          <span><i class="legend-dot target-dot"></i>当前目标</span>
+        </div>
+      </section>
+
+      <footer class="footer-note">一个汉字，两次击键。每天练一点，手就会记住。</footer>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

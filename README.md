@@ -1,2 +1,15 @@
 # shuangpin-practice
-A focused web trainer for learning and practicing Chinese shuangpin input
+
+一个零依赖的小鹤双拼单字练习网页：打开页面，输入两个键，练出肌肉记忆。
+
+## 本地运行
+
+```bash
+python3 -m http.server 4173
+```
+
+然后打开 <http://localhost:4173>。也可以直接双击 `index.html` 预览静态页面。
+
+## 练习范围
+
+首版支持顺序、随机、声母、韵母四种单字模式，包含小鹤键位图、键位提示、准确率、连击和字/分统计。数据只在当前浏览器会话中运行，不需要账号或后端。
