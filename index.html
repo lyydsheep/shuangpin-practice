@@ -97,13 +97,19 @@
             <div class="article-track" aria-hidden="true"><span id="article-progress-bar"></span></div>
             <div id="article-text" class="article-text" aria-label="当前文章"></div>
           </div>
-          <div id="game-scoreboard" class="game-scoreboard" role="status" aria-live="polite" hidden>
-            <div><span>倒计时</span><strong id="game-time">60</strong><small>秒</small></div>
-            <div><span>分数</span><strong id="game-score">0</strong><small>分</small></div>
+          <div id="game-status" class="game-status" role="status" aria-live="polite" hidden>
+            <div><span>云路</span><strong><span id="game-position">0</span> / 12</strong><small>格</small></div>
+            <div><span>剩余时间</span><strong id="game-time">45</strong><small>秒</small></div>
             <div><span>连击</span><strong id="game-streak">0</strong><small>次</small></div>
           </div>
+          <div id="cloud-path" class="cloud-path" aria-label="12 格云路" hidden></div>
+          <div id="wing-input" class="wing-input" aria-label="双键输入状态" hidden>
+            <div id="initial-wing" class="wing-slot"><span>声母翼</span><strong id="initial-key">—</strong></div>
+            <div class="wing-join" aria-hidden="true">→</div>
+            <div id="final-wing" class="wing-slot"><span>韵母翼</span><strong id="final-key">—</strong></div>
+          </div>
           <button id="article-action" class="action-button" type="button" hidden>重新开始文章</button>
-          <button id="game-action" class="action-button" type="button" hidden>开始 60 秒挑战</button>
+          <button id="game-action" class="action-button" type="button" hidden>开始鹤行云路</button>
           <div class="prompt-card" aria-live="polite">
             <span class="prompt-label">请输入这个字的双拼编码</span>
             <strong class="character" id="character">的</strong>

@@ -1,4 +1,4 @@
-import { judgeAnswer, nextOrderedIndex, scoreGameAnswer } from "./practice-logic.mjs";
+import { cloudPathStatus, judgeAnswer, moveCloudPath, nextOrderedIndex } from "./practice-logic.mjs";
 
 const ITEMS = [
   ["的", "de", "d", "e", "de"], ["一", "yi", "y", "i", "yi"], ["是", "shi", "sh", "i", "ui"],
@@ -36,6 +36,8 @@ const ITEMS = [
 
 const ARTICLE_TEXT = "我在练习双拼输入让手指记住新的节奏";
 const ARTICLE_ITEMS = [...ARTICLE_TEXT].map((character) => ITEMS.find((item) => item.character === character));
+const CLOUD_PATH_LENGTH = 12;
+const CLOUD_PATH_DURATION = 45;
 
 const KEY_ROWS = [
   [["q", "iu"], ["w", "ei"], ["e", "e"], ["r", "uan"], ["t", "ue"], ["y", "un"], ["u", "sh / u"], ["i", "ch / i"], ["o", "uo / o"], ["p", "ie"]],
@@ -51,9 +53,10 @@ const state = {
   articleIndex: 0,
   articleFinished: false,
   gameRunning: false,
-  gameRemaining: 60,
-  gameScore: 0,
+  gameRemaining: CLOUD_PATH_DURATION,
+  gamePosition: 0,
   gameStreak: 0,
+  gameLastInput: "",
   gameTimer: null,
   completed: 0,
   attempts: 0,
@@ -79,9 +82,15 @@ const articleProgressText = $("#article-progress-text");
 const articleProgressBar = $("#article-progress-bar");
 const articleText = $("#article-text");
 const articleAction = $("#article-action");
-const gameScoreboard = $("#game-scoreboard");
+const gameStatus = $("#game-status");
+const cloudPath = $("#cloud-path");
+const wingInput = $("#wing-input");
+const initialWing = $("#initial-wing");
+const finalWing = $("#final-wing");
+const initialKey = $("#initial-key");
+const finalKey = $("#final-key");
+const gamePosition = $("#game-position");
 const gameTime = $("#game-time");
-const gameScore = $("#game-score");
 const gameStreak = $("#game-streak");
 const gameAction = $("#game-action");
 
@@ -112,10 +121,25 @@ function renderArticle() {
   }).join("");
 }
 
-function updateGameScoreboard() {
+function updateGameStatus() {
   gameTime.textContent = state.gameRemaining;
-  gameScore.textContent = state.gameScore;
+  gamePosition.textContent = state.gamePosition;
   gameStreak.textContent = state.gameStreak;
+  cloudPath.innerHTML = Array.from({ length: CLOUD_PATH_LENGTH }, (_, index) => {
+    const occupied = index < state.gamePosition;
+    const current = index === state.gamePosition;
+    return `<span class="cloud-cell${occupied ? " passed" : ""}${current ? " current" : ""}">${current ? "纸鹤" : index + 1}</span>`;
+  }).join("");
+}
+
+function updateWingSlots() {
+  const value = state.form === "game" ? (input.value || state.gameLastInput) : "";
+  const first = value[0] || "";
+  const second = value[1] || "";
+  initialKey.textContent = first || "—";
+  finalKey.textContent = second || "—";
+  initialWing.classList.toggle("filled", Boolean(first));
+  finalWing.classList.toggle("filled", Boolean(second));
 }
 
 function renderQuestion() {
@@ -127,9 +151,9 @@ function renderQuestion() {
     questionCount.textContent = `第 ${Math.min(state.articleIndex + 1, ARTICLE_ITEMS.length)} / ${ARTICLE_ITEMS.length} 字`;
     renderArticle();
   } else if (state.form === "game") {
-    modeLabel.textContent = "限时冲刺";
+    modeLabel.textContent = "鹤行云路";
     questionCount.textContent = state.gameRunning ? "随机题目" : "准备开始";
-    updateGameScoreboard();
+    updateGameStatus();
   } else {
     modeLabel.textContent = { ordered: "顺序模式", random: "随机模式", initial: "声母模式", final: "韵母模式" }[state.mode];
     questionCount.textContent = `第 ${state.mode === "random" ? "?" : (state.index % currentItems().length) + 1} 题`;
@@ -192,34 +216,37 @@ function startGame() {
   clearGameTimer();
   state.form = "game";
   state.gameRunning = true;
-  state.gameRemaining = 60;
-  state.gameScore = 0;
+  state.gameRemaining = CLOUD_PATH_DURATION;
+  state.gamePosition = 0;
   state.gameStreak = 0;
+  state.gameLastInput = "";
   state.question = ITEMS[Math.floor(Math.random() * ITEMS.length)];
   state.startedAt = Date.now();
   gameAction.disabled = true;
-  gameAction.textContent = "挑战进行中";
+  gameAction.textContent = "云路进行中";
   input.disabled = false;
   input.value = "";
+  updateWingSlots();
   renderQuestion();
-  setFeedback("挑战开始，输入双拼编码。", "");
+  setFeedback("鹤行云路开始，纸鹤从第 0 格出发。", "");
   input.focus();
   state.gameTimer = window.setInterval(() => {
     state.gameRemaining -= 1;
-    updateGameScoreboard();
-    if (state.gameRemaining <= 0) finishGame();
+    updateGameStatus();
+    if (cloudPathStatus(state.gamePosition, state.gameRemaining, CLOUD_PATH_LENGTH) === "lost") finishGame("lost");
   }, 1000);
 }
 
-function finishGame() {
+function finishGame(outcome) {
   clearGameTimer();
   state.gameRunning = false;
-  state.gameRemaining = 0;
+  if (outcome === "lost") state.gameRemaining = 0;
   input.disabled = true;
   gameAction.disabled = false;
-  gameAction.textContent = "再来一局";
-  updateGameScoreboard();
-  setFeedback(`时间到！得分 ${state.gameScore}，连击 ${state.gameStreak}。`, "success");
+  gameAction.textContent = "再飞一次";
+  updateWingSlots();
+  updateGameStatus();
+  setFeedback(outcome === "won" ? "抵达第 12 格，胜利！" : "45 秒结束，纸鹤未抵达第 12 格，失败。", outcome === "won" ? "success" : "error");
   updateStats();
 }
 
@@ -239,13 +266,15 @@ function handleCorrectAnswer() {
       updateStats();
     }
   } else if (state.form === "game") {
-    const score = scoreGameAnswer(true, state.gameScore, state.gameStreak);
-    state.gameScore = score.score;
-    state.gameStreak = score.streak;
+    const move = moveCloudPath(state.gamePosition, state.gameStreak, true, CLOUD_PATH_LENGTH);
+    state.gamePosition = move.position;
+    state.gameStreak = move.streak;
     state.question = ITEMS[Math.floor(Math.random() * ITEMS.length)];
     input.value = "";
+    updateWingSlots();
     renderQuestion();
-    setFeedback("正确！继续冲刺。", "success");
+    if (cloudPathStatus(state.gamePosition, state.gameRemaining, CLOUD_PATH_LENGTH) === "won") finishGame("won");
+    else setFeedback(move.tailwind ? "顺风！额外前进 1 格。" : `前进 1 格，纸鹤到达第 ${state.gamePosition} 格。`, "success");
     input.focus();
     updateStats();
   } else {
@@ -265,13 +294,17 @@ function handleCorrectAnswer() {
 function handleWrongAnswer(answer) {
   state.streak = 0;
   if (state.form === "game") {
-    const score = scoreGameAnswer(false, state.gameScore, state.gameStreak);
-    state.gameScore = score.score;
-    state.gameStreak = score.streak;
-    updateGameScoreboard();
+    const move = moveCloudPath(state.gamePosition, state.gameStreak, false, CLOUD_PATH_LENGTH);
+    state.gamePosition = move.position;
+    state.gameStreak = move.streak;
+    updateGameStatus();
+    updateWingSlots();
+    setFeedback(`后退 1 格，纸鹤在第 ${state.gamePosition} 格，请重试。`, "error");
+  } else {
+    setFeedback(`再试一次：${answer} 不是正确编码。`, "error");
   }
   input.value = "";
-  setFeedback(`再试一次：${answer} 不是正确编码。`, "error");
+  updateWingSlots();
   updateStats();
 }
 
@@ -282,6 +315,7 @@ function handleInput() {
   const answer = input.value;
   state.startedAt ||= Date.now();
   state.attempts += 1;
+  state.gameLastInput = answer;
   if (judgeAnswer(answer, state.question.code).correct) handleCorrectAnswer();
   else handleWrongAnswer(answer);
 }
@@ -304,21 +338,25 @@ function setForm(form) {
   clearGameTimer();
   state.form = form;
   state.gameRunning = false;
+  state.gameLastInput = "";
   formButtons.forEach((button) => {
     const active = button.dataset.form === form;
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-  practiceTitle.textContent = { single: "单字练习", article: "文章练习", game: "限时冲刺" }[form];
+  practiceTitle.textContent = { single: "单字练习", article: "文章练习", game: "鹤行云路" }[form];
   singleModes.hidden = form !== "single";
   articleProgress.hidden = form !== "article";
-  gameScoreboard.hidden = form !== "game";
+  gameStatus.hidden = form !== "game";
+  cloudPath.hidden = form !== "game";
+  wingInput.hidden = form !== "game";
   articleAction.hidden = true;
   gameAction.hidden = form !== "game";
   gameAction.disabled = false;
-  gameAction.textContent = "开始 60 秒挑战";
+  gameAction.textContent = "开始鹤行云路";
   input.disabled = form === "game";
   input.value = "";
+  updateWingSlots();
   if (form === "single") {
     pickQuestion({ resetIndex: true });
     setFeedback("准备好了吗？输入上面的汉字编码。", "");
@@ -332,12 +370,12 @@ function setForm(form) {
     setFeedback("文章已准备好，输入当前汉字的双拼编码。", "");
     input.focus();
   } else {
-    state.gameRemaining = 60;
-    state.gameScore = 0;
+    state.gameRemaining = CLOUD_PATH_DURATION;
+    state.gamePosition = 0;
     state.gameStreak = 0;
     state.question = ITEMS[0];
     renderQuestion();
-    setFeedback("点击开始，进行 60 秒限时冲刺。", "");
+    setFeedback("点击开始鹤行云路，纸鹤从第 0 格出发。", "");
   }
 }
 
@@ -346,7 +384,10 @@ modeButtons.forEach((button) => button.addEventListener("click", () => setMode(b
 $("#hint-toggle").addEventListener("change", renderQuestion);
 articleAction.addEventListener("click", restartArticle);
 gameAction.addEventListener("click", startGame);
-input.addEventListener("input", handleInput);
+input.addEventListener("input", () => {
+  updateWingSlots();
+  handleInput();
+});
 input.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
   const element = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
