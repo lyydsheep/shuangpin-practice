@@ -1,3 +1,5 @@
+import { judgeAnswer, nextOrderedIndex } from "./practice-logic.mjs";
+
 const ITEMS = [
   ["的", "de", "d", "e", "de"], ["一", "yi", "y", "i", "yi"], ["是", "shi", "sh", "i", "ui"],
   ["不", "bu", "b", "u", "bu"], ["了", "le", "l", "e", "le"], ["在", "zai", "z", "ai", "zd"],
@@ -41,8 +43,7 @@ const state = {
   attempts: 0,
   correct: 0,
   streak: 0,
-  startedAt: null,
-  timer: null
+  startedAt: null
 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -100,9 +101,8 @@ function setFeedback(message, type = "") {
 }
 
 function nextQuestion() {
-  state.index += 1;
-  if (state.mode === "random") pickQuestion();
-  else pickQuestion();
+  if (state.mode !== "random") state.index = nextOrderedIndex(state.index, currentItems().length);
+  pickQuestion();
 }
 
 function handleInput() {
@@ -111,7 +111,7 @@ function handleInput() {
   const answer = input.value;
   state.startedAt ||= Date.now();
   state.attempts += 1;
-  if (answer === state.question.code) {
+  if (judgeAnswer(answer, state.question.code).correct) {
     state.correct += 1;
     state.completed += 1;
     state.streak += 1;
