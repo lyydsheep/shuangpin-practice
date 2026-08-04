@@ -128,6 +128,40 @@ h1 em { color: var(--accent); font-style: normal; }
 .wing-slot strong { margin-top: 3px; font: 800 18px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .wing-slot.filled { border-color: var(--mint); background: #e7f3ec; }
 .wing-join { color: var(--muted); font-size: 14px; }
+.game-center { margin-top: 22px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #faf7f1; text-align: left; }
+.game-mode-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.game-mode-tabs button, .game-options button, .forge-controls button { min-height: 32px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); background: var(--card); font-size: 11px; }
+.game-mode-tabs button.is-active, .game-mode-tabs button:hover, .game-options button:hover, .forge-controls button:hover { border-color: var(--accent); color: var(--ink); background: #fff0e6; }
+.game-center-board { margin-top: 13px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.game-center-board p { margin: 7px 0; }
+.game-center-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--ink); }
+.game-center-status strong { font-size: 15px; }
+.game-center-status span { color: var(--accent-dark); font-size: 10px; }
+.game-center-note { margin: 4px 0; }
+.game-center-feedback { min-height: 20px; color: var(--ink); font-weight: 700; }
+.city-lanes, .station-cars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 10px; }
+.city-lane, .station-car { display: grid; gap: 3px; min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: 9px; color: var(--ink); background: var(--card); text-align: left; }
+.city-lane.is-selected, .station-car.is-selected { border-color: var(--accent); background: #fff0e6; }
+.city-lane span { min-height: 20px; color: var(--accent-dark); letter-spacing: .08em; overflow: hidden; white-space: nowrap; }
+.city-lane small, .station-car small { color: var(--muted); font-size: 9px; }
+.station-car span { color: var(--ink); }
+.forge-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; max-width: 260px; margin-top: 10px; }
+.forge-board span { display: grid; min-height: 42px; place-items: center; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--card); font: 800 16px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.forge-controls, .game-options { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+.rhythm-beat { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-top: 10px; }
+.rhythm-beat span { padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); text-align: center; }
+.rhythm-beat span.is-current { border-color: var(--accent); color: var(--ink); background: #fff0e6; font-weight: 800; }
+.ghost-track { height: 7px; margin-top: 10px; overflow: hidden; border-radius: 5px; background: #e4ddd2; }
+.ghost-track span { display: block; height: 100%; border-radius: inherit; background: var(--mint); }
+.detective-clue { padding: 8px 10px; border-left: 3px solid var(--accent); color: var(--ink); background: #fff0e6; }
+.detective-candidates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+.detective-candidates button { display: grid; gap: 3px; min-width: 0; padding: 8px 4px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--card); }
+.detective-candidates button:hover { border-color: var(--accent); background: #fff0e6; }
+.detective-candidates strong { font-family: "Songti SC", serif; font-size: 20px; }
+.detective-candidates code { color: var(--accent-dark); font-size: 10px; }
+.detective-explanation { color: var(--ink); }
+.game-center-actions { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.game-center-actions .action-button { margin-top: 12px; }
 .action-button { min-height: 40px; margin: 20px auto 0; padding: 0 18px; border: 0; border-radius: 9px; color: #fffaf2; background: var(--ink); font-size: 12px; font-weight: 700; }
 .action-button:hover { background: #373a3c; }
 .action-button:disabled { cursor: default; opacity: .55; }
@@ -196,6 +230,10 @@ h1 em { color: var(--accent); font-style: normal; }
   .cloud-path { gap: 3px; }
   .cloud-cell { min-height: 34px; font-size: 9px; }
   .wing-input { max-width: none; }
+  .game-mode-tabs button { flex: 1 1 calc(33% - 6px); padding-left: 5px; padding-right: 5px; font-size: 10px; }
+  .city-lanes, .station-cars { gap: 4px; }
+  .city-lane, .station-car { padding: 7px 5px; font-size: 10px; }
+  .detective-candidates { grid-template-columns: repeat(2, 1fr); }
   .keyboard-panel { overflow: hidden; }
   .keyboard { gap: 4px; margin-left: -5px; margin-right: -5px; }
   .keyboard-row { gap: 4px; }
