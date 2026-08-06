@@ -23,7 +23,7 @@ test("starts and switches articles from their first practice item", () => {
 
 test("moves to the next article and wraps to the first", () => {
   assert.equal(nextArticleSession(0, ARTICLE_CATALOG.length).articleIndex, 1);
-  assert.equal(nextArticleSession(1, ARTICLE_CATALOG.length).articleIndex, 0);
+  assert.equal(nextArticleSession(ARTICLE_CATALOG.length - 1, ARTICLE_CATALOG.length).articleIndex, 0);
 });
 
 test("keeps punctuation visible but excludes it from article progress", () => {
@@ -32,10 +32,14 @@ test("keeps punctuation visible but excludes it from article progress", () => {
   assert.deepEqual(article.items.map((item) => item.character), ["你", "好"]);
 });
 
-test("validates both article excerpts and rejects unsupported Chinese characters", () => {
+test("validates all article excerpts and rejects unsupported Chinese characters", () => {
   assert.deepEqual(ARTICLE_CATALOG.map(({ title, author, items }) => [title, author, items.length]), [
     ["三国演义", "罗贯中", 142],
-    ["西游记", "吴承恩", 160]
+    ["西游记", "吴承恩", 160],
+    ["红楼梦", "曹雪芹", 155],
+    ["匆匆", "朱自清", 163],
+    ["荷塘月色", "朱自清", 167],
+    ["故都的秋", "郁达夫", 182]
   ]);
   assert.ok(ARTICLE_CATALOG.every((article) => article.items.every((item) => /^[a-z;]{2}$/.test(item.code))));
   assert.throws(() => prepareArticle({ title: "测试", author: "作者", text: "龘。", encodings: {} }), /缺少“龘”的有效编码/);
