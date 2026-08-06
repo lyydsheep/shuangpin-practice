@@ -6,6 +6,31 @@ export function nextOrderedIndex(index, length) {
   return length > 0 ? (index + 1) % length : 0;
 }
 
+export function prepareArticle({ title, author, text, encodings }) {
+  let practiceIndex = 0;
+  const tokens = [...text].map((character) => {
+    if (!/\p{Script=Han}/u.test(character)) return { character, practiceIndex: null };
+    const encoding = encodings[character];
+    if (!encoding || !/^[a-z;]{2}$/.test(encoding.code)) {
+      throw new Error(`《${title}》缺少“${character}”的有效编码`);
+    }
+    return { character, ...encoding, practiceIndex: practiceIndex++ };
+  });
+  return { title, author, text, tokens, items: tokens.filter((token) => token.practiceIndex !== null) };
+}
+
+export function startArticleSession(articleIndex, articleCount) {
+  return {
+    articleIndex: Math.min(Math.max(articleIndex, 0), Math.max(articleCount - 1, 0)),
+    practiceIndex: 0,
+    finished: false
+  };
+}
+
+export function nextArticleSession(articleIndex, articleCount) {
+  return startArticleSession(nextOrderedIndex(articleIndex, articleCount), articleCount);
+}
+
 export function moveCloudPath(position, streak, correct, total = 12) {
   if (!correct) return { position: Math.max(0, position - 1), streak: 0, tailwind: false };
   const nextStreak = streak + 1;

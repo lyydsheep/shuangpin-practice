@@ -123,8 +123,12 @@
             <button id="phrase-action" class="action-button" type="button" hidden>开始词组</button>
           </div>
           <div id="article-progress" class="article-progress" hidden>
+            <label class="article-picker">
+              <span>练习文章</span>
+              <select id="article-select"></select>
+            </label>
             <div class="article-progress-head">
-              <span>文章进度</span>
+              <span id="article-attribution">《三国演义》—罗贯中</span>
               <strong id="article-progress-text">0 / 0</strong>
             </div>
             <div class="article-track" aria-hidden="true"><span id="article-progress-bar"></span></div>
@@ -157,7 +161,10 @@
               <button id="game-center-pause" class="text-button" type="button" hidden>暂停</button>
             </div>
           </div>
-          <button id="article-action" class="action-button" type="button" hidden>重新开始文章</button>
+          <div id="article-actions" class="article-actions" hidden>
+            <button id="article-action" class="action-button" type="button">重新练习</button>
+            <button id="article-next" class="action-button" type="button">下一篇</button>
+          </div>
           <button id="game-action" class="action-button" type="button" hidden>开始鹤行云路</button>
           <div class="prompt-card" aria-live="polite">
             <span class="prompt-label">请输入这个字的双拼编码</span>

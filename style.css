@@ -103,6 +103,8 @@ h1 em { color: var(--accent); font-style: normal; }
 .phrase-text span.done { color: var(--mint); }
 .phrase-text span.current { color: var(--ink); background: #ffe4d1; box-shadow: inset 0 -2px 0 var(--accent); font-weight: 700; }
 .phrase-progress .action-button { display: block; margin-top: 12px; }
+.article-picker { display: grid; gap: 6px; margin-bottom: 12px; color: var(--muted); font-size: 11px; }
+.article-picker select { min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--ink); background: var(--card); font: inherit; }
 .article-progress-head { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
 .article-progress-head strong { color: var(--ink); }
 .article-track { height: 5px; margin-top: 10px; overflow: hidden; border-radius: 5px; background: #e4ddd2; }
@@ -111,6 +113,7 @@ h1 em { color: var(--accent); font-style: normal; }
 .article-text span { padding: 0 3px; border-radius: 4px; }
 .article-text span.done { color: var(--mint); }
 .article-text span.current { color: var(--ink); background: #ffe4d1; box-shadow: inset 0 -2px 0 var(--accent); font-weight: 700; }
+.article-actions { display: flex; justify-content: center; gap: 8px; }
 .game-status { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 22px auto 0; }
 .game-status div { padding: 12px 8px; border: 1px solid var(--line); border-radius: 10px; background: #faf7f1; }
 .game-status span, .game-status strong, .game-status small { display: block; }

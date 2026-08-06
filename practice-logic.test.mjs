@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { chooseWeightedMistake, cloudPathStatus, completeCourseLesson, courseLessonUnlocked, judgeAnswer, mistakeWeight, moveCloudPath, nextOrderedIndex, nextPhrasePosition, summarizeResults } from "./practice-logic.mjs";
+import { ARTICLE_CATALOG } from "./article-data.mjs";
+import { chooseWeightedMistake, cloudPathStatus, completeCourseLesson, courseLessonUnlocked, judgeAnswer, mistakeWeight, moveCloudPath, nextArticleSession, nextOrderedIndex, nextPhrasePosition, prepareArticle, startArticleSession, summarizeResults } from "./practice-logic.mjs";
 
 test("accepts the correct answer", () => {
   assert.deepEqual(judgeAnswer("de", "de"), { correct: true });
@@ -10,9 +11,34 @@ test("rejects the wrong answer", () => {
   assert.deepEqual(judgeAnswer("aa", "de"), { correct: false });
 });
 
-test("advances article characters and wraps at the end", () => {
+test("advances ordered items and wraps at the end", () => {
   assert.equal(nextOrderedIndex(0, 3), 1);
   assert.equal(nextOrderedIndex(2, 3), 0);
+});
+
+test("starts and switches articles from their first practice item", () => {
+  assert.deepEqual(startArticleSession(0, ARTICLE_CATALOG.length), { articleIndex: 0, practiceIndex: 0, finished: false });
+  assert.deepEqual(startArticleSession(1, ARTICLE_CATALOG.length), { articleIndex: 1, practiceIndex: 0, finished: false });
+});
+
+test("moves to the next article and wraps to the first", () => {
+  assert.equal(nextArticleSession(0, ARTICLE_CATALOG.length).articleIndex, 1);
+  assert.equal(nextArticleSession(1, ARTICLE_CATALOG.length).articleIndex, 0);
+});
+
+test("keeps punctuation visible but excludes it from article progress", () => {
+  const article = prepareArticle({ title: "测试", author: "作者", text: "你，好！", encodings: { 你: { pinyin: "ni", code: "ni" }, 好: { pinyin: "hao", code: "hc" } } });
+  assert.equal(article.tokens.map((token) => token.character).join(""), "你，好！");
+  assert.deepEqual(article.items.map((item) => item.character), ["你", "好"]);
+});
+
+test("validates both article excerpts and rejects unsupported Chinese characters", () => {
+  assert.deepEqual(ARTICLE_CATALOG.map(({ title, author, items }) => [title, author, items.length]), [
+    ["三国演义", "罗贯中", 142],
+    ["西游记", "吴承恩", 160]
+  ]);
+  assert.ok(ARTICLE_CATALOG.every((article) => article.items.every((item) => /^[a-z;]{2}$/.test(item.code))));
+  assert.throws(() => prepareArticle({ title: "测试", author: "作者", text: "龘。", encodings: {} }), /缺少“龘”的有效编码/);
 });
 
 test("moves forward and triggers tailwind only on the third streak", () => {

@@ -1,4 +1,5 @@
-import { chooseWeightedMistake, cloudPathStatus, completeCourseLesson, courseLessonUnlocked, judgeAnswer, mistakeWeight, moveCloudPath, nextOrderedIndex, nextPhrasePosition, summarizeResults } from "./practice-logic.mjs";
+import { chooseWeightedMistake, cloudPathStatus, completeCourseLesson, courseLessonUnlocked, judgeAnswer, mistakeWeight, moveCloudPath, nextArticleSession, nextOrderedIndex, nextPhrasePosition, startArticleSession, summarizeResults } from "./practice-logic.mjs";
+import { ARTICLE_CATALOG } from "./article-data.mjs";
 import { cityPreview, cityResolve, createCityState, createDetectiveState, createForgeState, createGhostState, createRhythmState, createStationState, detectiveResolve, forgeAnswer, forgeSlide, ghostRecord, rhythmBeat, rhythmOptions, stationLock, stationResolve } from "./game-logic.mjs";
 
 const ITEMS = [
@@ -35,8 +36,6 @@ const ITEMS = [
   ["奏", "zou", "z", "ou", "zz"]
 ].map(([character, pinyin, initial, final, code]) => ({ character, pinyin, initial, final, code }));
 
-const ARTICLE_TEXT = "我在练习双拼输入让手指记住新的节奏";
-const ARTICLE_ITEMS = [...ARTICLE_TEXT].map((character) => ITEMS.find((item) => item.character === character));
 const PHRASES = ["双拼", "输入", "手指", "练习", "新的", "节奏", "我在", "让手", "记住"];
 const PHRASE_ITEMS = PHRASES.map((phrase) => [...phrase].map((character) => ITEMS.find((item) => item.character === character)));
 const CLOUD_PATH_LENGTH = 12;
@@ -94,6 +93,7 @@ const state = {
   mode: "ordered",
   index: 0,
   question: ITEMS[0],
+  articleCatalogIndex: 0,
   articleIndex: 0,
   articleFinished: false,
   gameRunning: false,
@@ -149,7 +149,11 @@ const articleProgress = $("#article-progress");
 const articleProgressText = $("#article-progress-text");
 const articleProgressBar = $("#article-progress-bar");
 const articleText = $("#article-text");
+const articleSelect = $("#article-select");
+const articleAttribution = $("#article-attribution");
+const articleActions = $("#article-actions");
 const articleAction = $("#article-action");
+const articleNext = $("#article-next");
 const gameStatus = $("#game-status");
 const cloudPath = $("#cloud-path");
 const wingInput = $("#wing-input");
@@ -170,6 +174,16 @@ const mistakeList = $("#mistake-list");
 const mistakeEmpty = $("#mistake-empty");
 const retryMistakes = $("#retry-mistakes");
 const clearMistakes = $("#clear-mistakes");
+
+articleSelect.innerHTML = ARTICLE_CATALOG.map((article, index) => `<option value="${index}">《${article.title}》—${article.author}</option>`).join("");
+
+function currentArticle() {
+  return ARTICLE_CATALOG[state.articleCatalogIndex];
+}
+
+function currentArticleItems() {
+  return currentArticle().items;
+}
 
 function currentItems() {
   if (state.mode === "initial") return ITEMS.filter((item) => item.initial === state.question.initial);
@@ -267,12 +281,15 @@ function startPhrase() {
 }
 
 function renderArticle() {
-  const completed = Math.min(state.articleIndex, ARTICLE_ITEMS.length);
-  articleProgressText.textContent = `${completed} / ${ARTICLE_ITEMS.length}`;
-  articleProgressBar.style.width = `${(completed / ARTICLE_ITEMS.length) * 100}%`;
-  articleText.innerHTML = ARTICLE_ITEMS.map((item, index) => {
-    const status = index < completed ? "done" : index === state.articleIndex && !state.articleFinished ? "current" : "";
-    return `<span class="${status}">${item.character}</span>`;
+  const article = currentArticle();
+  const completed = Math.min(state.articleIndex, article.items.length);
+  articleSelect.value = String(state.articleCatalogIndex);
+  articleAttribution.textContent = `《${article.title}》—${article.author}`;
+  articleProgressText.textContent = `${completed} / ${article.items.length}`;
+  articleProgressBar.style.width = `${(completed / article.items.length) * 100}%`;
+  articleText.innerHTML = article.tokens.map((token) => {
+    const status = token.practiceIndex === null ? "" : token.practiceIndex < completed ? "done" : token.practiceIndex === state.articleIndex && !state.articleFinished ? "current" : "";
+    return `<span class="${status}">${token.character}</span>`;
   }).join("");
 }
 
@@ -380,7 +397,7 @@ function renderQuestion() {
     renderCourse();
   } else if (state.form === "article") {
     modeLabel.textContent = "文章练习";
-    questionCount.textContent = `第 ${Math.min(state.articleIndex + 1, ARTICLE_ITEMS.length)} / ${ARTICLE_ITEMS.length} 字`;
+    questionCount.textContent = `第 ${Math.min(state.articleIndex + 1, currentArticleItems().length)} / ${currentArticleItems().length} 字`;
     renderArticle();
   } else if (state.form === "game") {
     modeLabel.textContent = GAME_MODES[state.gameMode];
@@ -612,25 +629,36 @@ function nextSingleQuestion() {
 }
 
 function finishArticle() {
-  state.articleIndex = ARTICLE_ITEMS.length;
+  state.articleIndex = currentArticleItems().length;
   state.articleFinished = true;
   input.disabled = true;
-  articleAction.hidden = false;
+  articleActions.hidden = false;
   renderQuestion();
-  setFeedback("文章完成！可以重新开始一遍。", "success");
+  setFeedback("文章完成！可以重新练习或继续下一篇。", "success");
   updateStats();
 }
 
-function restartArticle() {
-  state.articleIndex = 0;
-  state.articleFinished = false;
-  state.question = ARTICLE_ITEMS[0];
+function startArticle(articleCatalogIndex, feedbackText) {
+  const session = startArticleSession(articleCatalogIndex, ARTICLE_CATALOG.length);
+  state.articleCatalogIndex = session.articleIndex;
+  state.articleIndex = session.practiceIndex;
+  state.articleFinished = session.finished;
+  state.question = currentArticleItems()[0];
   input.disabled = false;
   input.value = "";
-  articleAction.hidden = true;
+  articleActions.hidden = true;
   renderQuestion();
-  setFeedback("文章已重新开始，输入当前汉字的双拼编码。", "");
+  setFeedback(feedbackText, "");
   input.focus();
+}
+
+function restartArticle() {
+  startArticle(state.articleCatalogIndex, "文章已重新开始，输入当前汉字的双拼编码。");
+}
+
+function startNextArticle() {
+  const session = nextArticleSession(state.articleCatalogIndex, ARTICLE_CATALOG.length);
+  startArticle(session.articleIndex, "已进入下一篇，输入当前汉字的双拼编码。");
 }
 
 function startGame() {
@@ -721,9 +749,9 @@ function handleCorrectAnswer() {
     updateStats();
   } else if (state.form === "article") {
     state.articleIndex += 1;
-    if (state.articleIndex >= ARTICLE_ITEMS.length) finishArticle();
+    if (state.articleIndex >= currentArticleItems().length) finishArticle();
     else {
-      state.question = ARTICLE_ITEMS[state.articleIndex];
+      state.question = currentArticleItems()[state.articleIndex];
       input.value = "";
       renderQuestion();
       setFeedback("正确，继续下一字。", "success");
@@ -829,7 +857,7 @@ function setForm(form) {
   cloudPath.hidden = form !== "game" || state.gameMode !== "classic";
   wingInput.hidden = form !== "game" || state.gameMode !== "classic";
   gameCenter.hidden = form !== "game";
-  articleAction.hidden = true;
+  articleActions.hidden = true;
   courseAction.hidden = form !== "course";
   phraseAction.hidden = form !== "phrase";
   gameAction.hidden = form !== "game" || state.gameMode !== "classic";
@@ -857,13 +885,7 @@ function setForm(form) {
     renderQuestion();
     setFeedback("选择开始，按顺序完成每个双字词。", "");
   } else if (form === "article") {
-    state.articleIndex = 0;
-    state.articleFinished = false;
-    state.question = ARTICLE_ITEMS[0];
-    input.disabled = false;
-    renderQuestion();
-    setFeedback("文章已准备好，输入当前汉字的双拼编码。", "");
-    input.focus();
+    startArticle(state.articleCatalogIndex, "文章已准备好，输入当前汉字的双拼编码。");
   } else if (form === "game") {
     state.gameRemaining = CLOUD_PATH_DURATION;
     state.gamePosition = 0;
@@ -879,6 +901,8 @@ formButtons.forEach((button) => button.addEventListener("click", () => setForm(b
 modeButtons.forEach((button) => button.addEventListener("click", () => setMode(button.dataset.mode)));
 $("#hint-toggle").addEventListener("change", renderQuestion);
 articleAction.addEventListener("click", restartArticle);
+articleNext.addEventListener("click", startNextArticle);
+articleSelect.addEventListener("change", () => startArticle(Number(articleSelect.value), "文章已切换并从头开始。"));
 courseAction.addEventListener("click", startCourseLesson);
 phraseAction.addEventListener("click", startPhrase);
 gameAction.addEventListener("click", startGame);
