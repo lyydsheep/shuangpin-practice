@@ -244,6 +244,7 @@ function renderArticle() {
     const status = token.practiceIndex === null ? "" : token.practiceIndex < completed ? "done" : token.practiceIndex === state.articleIndex && !state.articleFinished ? "current" : "";
     return `<span class="${status}">${token.character}</span>`;
   }).join("");
+  articleText.querySelector(".current")?.scrollIntoView({ block: "nearest" });
 }
 
 function renderQuestion() {

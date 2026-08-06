@@ -179,6 +179,12 @@ h1 em { color: var(--accent); font-style: normal; }
   .mode-tabs { margin-top: 8px; }
   .mode-button { min-height: 30px; }
   .drill-area { padding: 8px 0 0; }
+  .drill-area:has(.article-progress:not([hidden])) { display: grid; grid-template: "article prompt" auto "article input" auto "article feedback" auto / minmax(0, 3fr) minmax(240px, 2fr); column-gap: 18px; align-items: start; }
+  .drill-area:has(.article-progress:not([hidden])) .article-progress { grid-area: article; }
+  .drill-area:has(.article-progress:not([hidden])) .article-text { max-height: 140px; overflow-y: auto; }
+  .drill-area:has(.article-progress:not([hidden])) .prompt-card { grid-area: prompt; }
+  .drill-area:has(.article-progress:not([hidden])) .typing-field { grid-area: input; width: 100%; }
+  .drill-area:has(.article-progress:not([hidden])) .feedback { grid-area: feedback; }
   .article-progress, .course-progress, .phrase-progress { margin-top: 8px; }
   .article-progress, .course-progress, .phrase-progress { padding: 8px 12px; }
   .article-text, .phrase-text { margin-top: 7px; }
