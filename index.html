@@ -40,10 +40,105 @@
         <button class="form-button" type="button" data-form="course" aria-pressed="false">课程</button>
         <button class="form-button" type="button" data-form="phrase" aria-pressed="false">词组</button>
         <button class="form-button" type="button" data-form="article" aria-pressed="false">文章</button>
-        <button class="form-button" type="button" data-form="game" aria-pressed="false">游戏中心</button>
       </section>
 
-      <section class="stats" aria-label="练习成绩">
+      <section class="practice-panel" aria-labelledby="practice-title">
+        <div class="panel-heading">
+          <div>
+            <p class="section-kicker">CURRENT DRILL</p>
+            <h2 id="practice-title">单字练习</h2>
+          </div>
+          <label class="hint-toggle">
+            <input id="hint-toggle" type="checkbox" />
+            <span class="toggle" aria-hidden="true"></span>
+            <span>显示键位提示</span>
+          </label>
+        </div>
+
+        <div class="practice-stats" aria-label="当前练习统计">
+          <span>完成 <strong id="practice-completed">0</strong></span>
+          <span>准确率 <strong id="practice-accuracy">—</strong></span>
+          <span>连击 <strong id="practice-streak">0</strong></span>
+          <span>速度 <strong id="practice-speed">0</strong> 字/分</span>
+        </div>
+
+        <div id="single-modes" class="mode-tabs" role="group" aria-label="单字练习模式">
+          <button class="mode-button is-active" type="button" data-mode="ordered" aria-pressed="true">顺序</button>
+          <button class="mode-button" type="button" data-mode="random" aria-pressed="false">随机</button>
+          <button class="mode-button" type="button" data-mode="initial" aria-pressed="false">声母</button>
+          <button class="mode-button" type="button" data-mode="final" aria-pressed="false">韵母</button>
+        </div>
+
+        <div class="drill-area">
+          <div class="progress-line">
+            <span id="mode-label">顺序模式</span>
+            <span id="question-count">第 1 题</span>
+          </div>
+          <div id="course-progress" class="course-progress" hidden>
+            <div class="article-progress-head">
+              <span>编码课程</span>
+              <strong>按组解锁</strong>
+            </div>
+            <div id="course-lessons" class="course-lessons" aria-label="编码课程组"></div>
+            <button id="course-action" class="action-button" type="button" hidden>开始本组</button>
+          </div>
+          <div id="phrase-progress" class="phrase-progress" hidden>
+            <div class="article-progress-head">
+              <span>词组进度</span>
+              <strong id="phrase-progress-text">1 / 9 词组</strong>
+            </div>
+            <div id="phrase-text" class="phrase-text" aria-label="当前词组"></div>
+            <button id="phrase-action" class="action-button" type="button" hidden>开始词组</button>
+          </div>
+          <div id="article-progress" class="article-progress" hidden>
+            <label class="article-picker">
+              <span>练习文章</span>
+              <select id="article-select"></select>
+            </label>
+            <div class="article-progress-head">
+              <span id="article-attribution">《三国演义》—罗贯中</span>
+              <strong id="article-progress-text">0 / 0</strong>
+            </div>
+            <div class="article-track" aria-hidden="true"><span id="article-progress-bar"></span></div>
+            <div id="article-text" class="article-text" aria-label="当前文章"></div>
+          </div>
+          <div id="article-actions" class="article-actions" hidden>
+            <button id="article-action" class="action-button" type="button">重新练习</button>
+            <button id="article-next" class="action-button" type="button">下一篇</button>
+          </div>
+          <div class="prompt-card" aria-live="polite">
+            <span class="prompt-label">请输入这个字的双拼编码</span>
+            <strong class="character" id="character">的</strong>
+            <span class="pinyin" id="pinyin">de</span>
+            <span class="target-code" id="target-code" aria-label="目标编码"></span>
+          </div>
+          <label class="typing-field">
+            <span class="sr-only">输入双拼编码</span>
+            <input id="code-input" type="text" inputmode="latin" autocomplete="off" autocapitalize="none" maxlength="2" spellcheck="false" aria-describedby="feedback" autofocus />
+            <span class="field-suffix">按两键提交</span>
+          </label>
+          <p id="feedback" class="feedback" role="status" aria-live="polite">准备好了吗？输入上面的汉字编码。</p>
+        </div>
+      </section>
+
+      <section id="keyboard-panel" class="keyboard-panel" aria-labelledby="keyboard-title" hidden>
+        <div class="panel-heading compact">
+          <div>
+            <p class="section-kicker">KEYBOARD MAP</p>
+            <h2 id="keyboard-title">小鹤键位图</h2>
+          </div>
+          <p class="keyboard-help">当前目标键会高亮</p>
+        </div>
+        <div id="keyboard" class="keyboard" aria-label="小鹤双拼键位图"></div>
+        <div class="legend" aria-label="键位图图例">
+          <span><i class="legend-dot initial-dot"></i>声母</span>
+          <span><i class="legend-dot final-dot"></i>韵母</span>
+          <span><i class="legend-dot target-dot"></i>当前目标</span>
+        </div>
+      </section>
+
+      <section class="stats" aria-labelledby="results-title">
+        <h2 id="results-title">结果摘要</h2>
         <div class="stat-card stat-primary">
           <span>已完成</span>
           <strong id="completed">0</strong>
@@ -81,99 +176,6 @@
         </div>
       </section>
 
-      <section class="practice-panel" aria-labelledby="practice-title">
-        <div class="panel-heading">
-          <div>
-            <p class="section-kicker">CURRENT DRILL</p>
-            <h2 id="practice-title">单字练习</h2>
-          </div>
-          <label class="hint-toggle">
-            <input id="hint-toggle" type="checkbox" />
-            <span class="toggle" aria-hidden="true"></span>
-            <span>显示键位提示</span>
-          </label>
-        </div>
-
-        <div id="single-modes" class="mode-tabs" role="group" aria-label="单字练习模式">
-          <button class="mode-button is-active" type="button" data-mode="ordered" aria-pressed="true">顺序</button>
-          <button class="mode-button" type="button" data-mode="random" aria-pressed="false">随机</button>
-          <button class="mode-button" type="button" data-mode="initial" aria-pressed="false">声母</button>
-          <button class="mode-button" type="button" data-mode="final" aria-pressed="false">韵母</button>
-        </div>
-
-        <div class="drill-area">
-          <div class="progress-line">
-            <span id="mode-label">顺序模式</span>
-            <span id="question-count">第 1 题</span>
-          </div>
-          <div id="course-progress" class="course-progress" hidden>
-            <div class="article-progress-head">
-              <span>编码课程</span>
-              <strong>按组解锁</strong>
-            </div>
-            <div id="course-lessons" class="course-lessons" aria-label="编码课程组"></div>
-            <button id="course-action" class="action-button" type="button" hidden>开始本组</button>
-          </div>
-          <div id="phrase-progress" class="phrase-progress" hidden>
-            <div class="article-progress-head">
-              <span>词组进度</span>
-              <strong id="phrase-progress-text">1 / 9 词组</strong>
-            </div>
-            <div id="phrase-text" class="phrase-text" aria-label="当前词组"></div>
-            <button id="phrase-action" class="action-button" type="button" hidden>开始词组</button>
-          </div>
-          <div id="article-progress" class="article-progress" hidden>
-            <div class="article-progress-head">
-              <span>文章进度</span>
-              <strong id="article-progress-text">0 / 0</strong>
-            </div>
-            <div class="article-track" aria-hidden="true"><span id="article-progress-bar"></span></div>
-            <div id="article-text" class="article-text" aria-label="当前文章"></div>
-          </div>
-          <div id="game-status" class="game-status" role="status" aria-live="polite" hidden>
-            <div><span>云路</span><strong><span id="game-position">0</span> / 12</strong><small>格</small></div>
-            <div><span>剩余时间</span><strong id="game-time">45</strong><small>秒</small></div>
-            <div><span>连击</span><strong id="game-streak">0</strong><small>次</small></div>
-          </div>
-          <div id="cloud-path" class="cloud-path" aria-label="12 格云路" hidden></div>
-          <div id="wing-input" class="wing-input" aria-label="双键输入状态" hidden>
-            <div id="initial-wing" class="wing-slot"><span>声母翼</span><strong id="initial-key">—</strong></div>
-            <div class="wing-join" aria-hidden="true">→</div>
-            <div id="final-wing" class="wing-slot"><span>韵母翼</span><strong id="final-key">—</strong></div>
-          </div>
-          <div id="game-center" class="game-center" hidden>
-            <div class="game-mode-tabs" role="group" aria-label="游戏中心模式">
-              <button type="button" data-game-mode="classic" aria-pressed="true">鹤行云路</button>
-              <button type="button" data-game-mode="city" aria-pressed="false">A 字城守夜</button>
-              <button type="button" data-game-mode="station" aria-pressed="false">B 调度站</button>
-              <button type="button" data-game-mode="forge" aria-pressed="false">C 铸字坊</button>
-              <button type="button" data-game-mode="rhythm" aria-pressed="false">D 鹤弦二拍</button>
-              <button type="button" data-game-mode="ghost" aria-pressed="false">E 昨日纸鹤</button>
-              <button type="button" data-game-mode="detective" aria-pressed="false">F 侦探社</button>
-            </div>
-            <div id="game-center-board" class="game-center-board" role="region" aria-live="polite" aria-label="当前游戏局面"></div>
-            <div class="game-center-actions">
-              <button id="game-center-action" class="action-button" type="button">开始本模式</button>
-              <button id="game-center-pause" class="text-button" type="button" hidden>暂停</button>
-            </div>
-          </div>
-          <button id="article-action" class="action-button" type="button" hidden>重新开始文章</button>
-          <button id="game-action" class="action-button" type="button" hidden>开始鹤行云路</button>
-          <div class="prompt-card" aria-live="polite">
-            <span class="prompt-label">请输入这个字的双拼编码</span>
-            <strong class="character" id="character">的</strong>
-            <span class="pinyin" id="pinyin">de</span>
-            <span class="target-code" id="target-code" aria-label="目标编码"></span>
-          </div>
-          <label class="typing-field">
-            <span class="sr-only">输入双拼编码</span>
-            <input id="code-input" type="text" inputmode="latin" autocomplete="off" autocapitalize="none" maxlength="2" spellcheck="false" aria-describedby="feedback" autofocus />
-            <span class="field-suffix">按两键提交</span>
-          </label>
-          <p id="feedback" class="feedback" role="status" aria-live="polite">准备好了吗？输入上面的汉字编码。</p>
-        </div>
-      </section>
-
       <section class="mistake-panel" aria-labelledby="mistake-title">
         <div class="panel-heading compact">
           <div>
@@ -187,22 +189,6 @@
         </div>
         <p id="mistake-empty" class="empty-note">还没有错项，输入错误后会在这里留下复习线索。</p>
         <ul id="mistake-list" class="mistake-list" aria-label="错项记录"></ul>
-      </section>
-
-      <section class="keyboard-panel" aria-labelledby="keyboard-title">
-        <div class="panel-heading compact">
-          <div>
-            <p class="section-kicker">KEYBOARD MAP</p>
-            <h2 id="keyboard-title">小鹤键位图</h2>
-          </div>
-          <p class="keyboard-help">当前目标键会高亮</p>
-        </div>
-        <div id="keyboard" class="keyboard" aria-label="小鹤双拼键位图"></div>
-        <div class="legend" aria-label="键位图图例">
-          <span><i class="legend-dot initial-dot"></i>声母</span>
-          <span><i class="legend-dot final-dot"></i>韵母</span>
-          <span><i class="legend-dot target-dot"></i>当前目标</span>
-        </div>
       </section>
 
       <footer class="footer-note">一个汉字，两次击键。每天练一点，手就会记住。</footer>
