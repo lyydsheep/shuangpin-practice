@@ -98,6 +98,7 @@ const $ = (selector) => document.querySelector(selector);
 const character = $("#character");
 const pinyin = $("#pinyin");
 const targetCode = $("#target-code");
+const keyboardPanel = $("#keyboard-panel");
 const input = $("#code-input");
 const feedback = $("#feedback");
 const practiceTitle = $("#practice-title");
@@ -231,7 +232,9 @@ function renderArticle() {
 function renderQuestion() {
   character.textContent = state.question.character;
   pinyin.textContent = state.question.pinyin;
-  targetCode.textContent = $("#hint-toggle").checked ? state.question.code : "";
+  const hintsVisible = $("#hint-toggle").checked;
+  targetCode.textContent = hintsVisible ? state.question.code : "";
+  keyboardPanel.hidden = !hintsVisible;
   if (state.form === "phrase") {
     modeLabel.textContent = "词组练习";
     questionCount.textContent = `${state.phraseCharacterIndex + 1} / 2 字`;
@@ -322,14 +325,20 @@ function clearMistakeBook() {
 
 function updateStats() {
   const summary = summarizeResults({ completed: state.completed, attempts: state.attempts, correct: state.correct });
+  const accuracy = summary.accuracy === null ? "—" : `${summary.accuracy}%`;
   $("#completed").textContent = summary.completed;
   $("#attempts").textContent = summary.attempts;
-  $("#accuracy").textContent = summary.accuracy === null ? "—" : `${summary.accuracy}%`;
+  $("#accuracy").textContent = accuracy;
   $("#errors").textContent = summary.errors;
   $("#weakest").textContent = weakestMistake()?.character || "—";
   $("#streak").textContent = state.streak;
   const minutes = state.startedAt ? Math.max((Date.now() - state.startedAt) / 60000, 1 / 60) : 0;
-  $("#speed").textContent = state.completed && minutes ? Math.round(state.completed / minutes) : 0;
+  const speed = state.completed && minutes ? Math.round(state.completed / minutes) : 0;
+  $("#speed").textContent = speed;
+  $("#practice-completed").textContent = summary.completed;
+  $("#practice-accuracy").textContent = accuracy;
+  $("#practice-streak").textContent = state.streak;
+  $("#practice-speed").textContent = speed;
 }
 
 function setFeedback(message, type = "") {
