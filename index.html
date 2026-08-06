@@ -43,44 +43,6 @@
         <button class="form-button" type="button" data-form="game" aria-pressed="false">游戏中心</button>
       </section>
 
-      <section class="stats" aria-label="练习成绩">
-        <div class="stat-card stat-primary">
-          <span>已完成</span>
-          <strong id="completed">0</strong>
-          <small>个汉字</small>
-        </div>
-        <div class="stat-card">
-          <span>尝试</span>
-          <strong id="attempts">0</strong>
-          <small>输入次数</small>
-        </div>
-        <div class="stat-card">
-          <span>准确率</span>
-          <strong id="accuracy">—</strong>
-          <small>先保证正确</small>
-        </div>
-        <div class="stat-card">
-          <span>错误数</span>
-          <strong id="errors">0</strong>
-          <small>需要复习</small>
-        </div>
-        <div class="stat-card">
-          <span>薄弱项</span>
-          <strong id="weakest">—</strong>
-          <small>错项本优先</small>
-        </div>
-        <div class="stat-card">
-          <span>连击</span>
-          <strong id="streak">0</strong>
-          <small>连续答对</small>
-        </div>
-        <div class="stat-card">
-          <span>速度</span>
-          <strong id="speed">0</strong>
-          <small>字 / 分</small>
-        </div>
-      </section>
-
       <section class="practice-panel" aria-labelledby="practice-title">
         <div class="panel-heading">
           <div>
@@ -92,6 +54,13 @@
             <span class="toggle" aria-hidden="true"></span>
             <span>显示键位提示</span>
           </label>
+        </div>
+
+        <div class="practice-stats" aria-label="当前练习统计">
+          <span>完成 <strong id="practice-completed">0</strong></span>
+          <span>准确率 <strong id="practice-accuracy">—</strong></span>
+          <span>连击 <strong id="practice-streak">0</strong></span>
+          <span>速度 <strong id="practice-speed">0</strong> 字/分</span>
         </div>
 
         <div id="single-modes" class="mode-tabs" role="group" aria-label="单字练习模式">
@@ -174,22 +143,7 @@
         </div>
       </section>
 
-      <section class="mistake-panel" aria-labelledby="mistake-title">
-        <div class="panel-heading compact">
-          <div>
-            <p class="section-kicker">REVIEW NEXT</p>
-            <h2 id="mistake-title">错项本</h2>
-          </div>
-          <div class="mistake-actions">
-            <button id="retry-mistakes" class="text-button" type="button" disabled>弱项再练</button>
-            <button id="clear-mistakes" class="text-button" type="button" disabled>清空</button>
-          </div>
-        </div>
-        <p id="mistake-empty" class="empty-note">还没有错项，输入错误后会在这里留下复习线索。</p>
-        <ul id="mistake-list" class="mistake-list" aria-label="错项记录"></ul>
-      </section>
-
-      <section class="keyboard-panel" aria-labelledby="keyboard-title">
+      <section id="keyboard-panel" class="keyboard-panel" aria-labelledby="keyboard-title" hidden>
         <div class="panel-heading compact">
           <div>
             <p class="section-kicker">KEYBOARD MAP</p>
@@ -203,6 +157,60 @@
           <span><i class="legend-dot final-dot"></i>韵母</span>
           <span><i class="legend-dot target-dot"></i>当前目标</span>
         </div>
+      </section>
+
+      <section class="stats" aria-labelledby="results-title">
+        <h2 id="results-title">结果摘要</h2>
+        <div class="stat-card stat-primary">
+          <span>已完成</span>
+          <strong id="completed">0</strong>
+          <small>个汉字</small>
+        </div>
+        <div class="stat-card">
+          <span>尝试</span>
+          <strong id="attempts">0</strong>
+          <small>输入次数</small>
+        </div>
+        <div class="stat-card">
+          <span>准确率</span>
+          <strong id="accuracy">—</strong>
+          <small>先保证正确</small>
+        </div>
+        <div class="stat-card">
+          <span>错误数</span>
+          <strong id="errors">0</strong>
+          <small>需要复习</small>
+        </div>
+        <div class="stat-card">
+          <span>薄弱项</span>
+          <strong id="weakest">—</strong>
+          <small>错项本优先</small>
+        </div>
+        <div class="stat-card">
+          <span>连击</span>
+          <strong id="streak">0</strong>
+          <small>连续答对</small>
+        </div>
+        <div class="stat-card">
+          <span>速度</span>
+          <strong id="speed">0</strong>
+          <small>字 / 分</small>
+        </div>
+      </section>
+
+      <section class="mistake-panel" aria-labelledby="mistake-title">
+        <div class="panel-heading compact">
+          <div>
+            <p class="section-kicker">REVIEW NEXT</p>
+            <h2 id="mistake-title">错项本</h2>
+          </div>
+          <div class="mistake-actions">
+            <button id="retry-mistakes" class="text-button" type="button" disabled>弱项再练</button>
+            <button id="clear-mistakes" class="text-button" type="button" disabled>清空</button>
+          </div>
+        </div>
+        <p id="mistake-empty" class="empty-note">还没有错项，输入错误后会在这里留下复习线索。</p>
+        <ul id="mistake-list" class="mistake-list" aria-label="错项记录"></ul>
       </section>
 
       <footer class="footer-note">一个汉字，两次击键。每天练一点，手就会记住。</footer>
