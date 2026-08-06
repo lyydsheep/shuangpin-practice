@@ -1,5 +1,4 @@
-import { chooseWeightedMistake, cloudPathStatus, completeCourseLesson, courseLessonUnlocked, judgeAnswer, mistakeWeight, moveCloudPath, nextOrderedIndex, nextPhrasePosition, summarizeResults } from "./practice-logic.mjs";
-import { cityPreview, cityResolve, createCityState, createDetectiveState, createForgeState, createGhostState, createRhythmState, createStationState, detectiveResolve, forgeAnswer, forgeSlide, ghostRecord, rhythmBeat, rhythmOptions, stationLock, stationResolve } from "./game-logic.mjs";
+import { chooseWeightedMistake, completeCourseLesson, courseLessonUnlocked, judgeAnswer, mistakeWeight, nextOrderedIndex, nextPhrasePosition, summarizeResults } from "./practice-logic.mjs";
 
 const ITEMS = [
   ["的", "de", "d", "e", "de"], ["一", "yi", "y", "i", "yi"], ["是", "shi", "sh", "i", "ui"],
@@ -39,26 +38,8 @@ const ARTICLE_TEXT = "我在练习双拼输入让手指记住新的节奏";
 const ARTICLE_ITEMS = [...ARTICLE_TEXT].map((character) => ITEMS.find((item) => item.character === character));
 const PHRASES = ["双拼", "输入", "手指", "练习", "新的", "节奏", "我在", "让手", "记住"];
 const PHRASE_ITEMS = PHRASES.map((phrase) => [...phrase].map((character) => ITEMS.find((item) => item.character === character)));
-const CLOUD_PATH_LENGTH = 12;
-const CLOUD_PATH_DURATION = 45;
 const COURSE_PROGRESS_KEY = "shuangpin-course-progress";
 const MISTAKE_BOOK_KEY = "shuangpin-mistake-book";
-const GHOST_KEY = "shuangpin-ghost-times";
-const GHOST_ITEMS = ITEMS.slice(0, 12);
-const DETECTIVE_CASE = {
-  clue: "线索：它表示相互正确，声母相同但韵母决定含义。",
-  target: ITEMS.find((item) => item.character === "对") || ITEMS[0],
-  candidates: ["的", "大", "到", "对"].map((character) => ITEMS.find((item) => item.character === character)).filter(Boolean)
-};
-const GAME_MODES = {
-  classic: "鹤行云路",
-  city: "A 字城守夜",
-  station: "B 声韵调度站",
-  forge: "C 声韵铸字坊",
-  rhythm: "D 鹤弦二拍",
-  ghost: "E 昨日纸鹤",
-  detective: "F 声韵侦探社"
-};
 
 const COURSE_LESSONS = [
   { id: "initial", title: "声母基础", note: "b / p / m / f", field: "initial", values: ["b", "p", "m", "f"] },
@@ -96,19 +77,6 @@ const state = {
   question: ITEMS[0],
   articleIndex: 0,
   articleFinished: false,
-  gameRunning: false,
-  gameRemaining: CLOUD_PATH_DURATION,
-  gamePosition: 0,
-  gameStreak: 0,
-  gameLastInput: "",
-  gameTimer: null,
-  gameMode: "classic",
-  gameCenterRunning: false,
-  gameCenterPaused: false,
-  gameCenterState: null,
-  gameCenterFirstKey: "",
-  ghostStartAt: null,
-  ghostTimes: loadStored(GHOST_KEY, null),
   courseLessonId: COURSE_LESSONS[0].id,
   courseIndex: 0,
   courseRunning: false,
@@ -150,22 +118,6 @@ const articleProgressText = $("#article-progress-text");
 const articleProgressBar = $("#article-progress-bar");
 const articleText = $("#article-text");
 const articleAction = $("#article-action");
-const gameStatus = $("#game-status");
-const cloudPath = $("#cloud-path");
-const wingInput = $("#wing-input");
-const initialWing = $("#initial-wing");
-const finalWing = $("#final-wing");
-const initialKey = $("#initial-key");
-const finalKey = $("#final-key");
-const gamePosition = $("#game-position");
-const gameTime = $("#game-time");
-const gameStreak = $("#game-streak");
-const gameAction = $("#game-action");
-const gameCenter = $("#game-center");
-const gameCenterBoard = $("#game-center-board");
-const gameCenterAction = $("#game-center-action");
-const gameCenterPause = $("#game-center-pause");
-const gameModeButtons = [...document.querySelectorAll("[data-game-mode]")];
 const mistakeList = $("#mistake-list");
 const mistakeEmpty = $("#mistake-empty");
 const retryMistakes = $("#retry-mistakes");
@@ -276,96 +228,6 @@ function renderArticle() {
   }).join("");
 }
 
-function updateGameStatus() {
-  gameTime.textContent = state.gameRemaining;
-  gamePosition.textContent = state.gamePosition;
-  gameStreak.textContent = state.gameStreak;
-  cloudPath.innerHTML = Array.from({ length: CLOUD_PATH_LENGTH }, (_, index) => {
-    const occupied = index < state.gamePosition;
-    const current = index === state.gamePosition;
-    return `<span class="cloud-cell${occupied ? " passed" : ""}${current ? " current" : ""}">${current ? "纸鹤" : index + 1}</span>`;
-  }).join("");
-}
-
-function updateWingSlots() {
-  const value = state.form === "game" ? (input.value || state.gameLastInput) : "";
-  const first = value[0] || "";
-  const second = value[1] || "";
-  initialKey.textContent = first || "—";
-  finalKey.textContent = second || "—";
-  initialWing.classList.toggle("filled", Boolean(first));
-  finalWing.classList.toggle("filled", Boolean(second));
-}
-
-function centerItem() {
-  if (state.gameMode === "ghost") return GHOST_ITEMS[Math.min(state.gameCenterState?.index || 0, GHOST_ITEMS.length - 1)] || ITEMS[0];
-  if (state.gameMode === "detective") return DETECTIVE_CASE.target;
-  return state.question || ITEMS[0];
-}
-
-function centerStatus(stateValue) {
-  return stateValue?.status === "won" || stateValue?.status === "ghost-created" ? "已完成" : stateValue?.status === "lost" ? "失败" : state.gameCenterPaused ? "已暂停" : state.gameCenterRunning ? "进行中" : "准备开始";
-}
-
-function renderGameCenter() {
-  if (!gameCenter) return;
-  gameModeButtons.forEach((button) => {
-    const active = button.dataset.gameMode === state.gameMode;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-pressed", String(active));
-  });
-  const modeState = state.gameCenterState;
-  gameCenterPause.hidden = !["rhythm", "ghost"].includes(state.gameMode) || !state.gameCenterRunning || ["won", "lost", "ghost-created"].includes(modeState?.status);
-  gameCenterPause.textContent = state.gameCenterPaused ? "继续" : "暂停";
-  gameCenterAction.hidden = state.gameMode === "classic";
-  gameCenterAction.textContent = ["won", "lost", "ghost-created"].includes(modeState?.status) ? "再玩一次" : !state.gameCenterRunning ? "开始本模式" : "重新开始";
-  if (state.gameMode === "classic") {
-    gameCenterBoard.innerHTML = `<p class="game-center-note"><strong>经典鹤行云路</strong>：下方云路保留原有 45 秒、12 格、顺风和纸鹤反馈。</p>`;
-    return;
-  }
-  const status = centerStatus(modeState);
-  let board = `<div class="game-center-status"><strong>${GAME_MODES[state.gameMode]}</strong><span>${status}</span></div>`;
-  if (state.gameMode === "city") {
-    const city = modeState || createCityState();
-    board += `<p>城防 ${city.defense} 点 · 普通敌人 ${city.defeated} / 12${city.boss ? " · 双字 Boss" : ""}</p><div class="city-lanes">${city.lanes.map((distance, index) => `<button class="city-lane${city.selectedLane === index ? " is-selected" : ""}" data-city-lane="${index}" type="button"><strong>第 ${index + 1} 路</strong><span>${"● ".repeat(Math.max(0, distance)) || "城门"}</span><small>${city.selectedLane === index && state.gameCenterFirstKey ? `首键预览：${state.gameCenterFirstKey}` : "点击选路"}</small></button>`).join("")}</div><p class="game-center-feedback">${city.feedback || "首键预览声母目标，次键完成击破；Backspace 可撤销。"}</p>`;
-  } else if (state.gameMode === "station") {
-    const station = modeState || createStationState();
-    board += `<p>已送达 ${station.sent} / 12 · 返修拥堵 ${station.congestion} / ${station.capacity}</p><div class="station-cars">${station.cars.map((car, index) => `<button class="station-car${station.selected === index ? " is-selected" : ""}" data-station-column="${index}" type="button"><strong>第 ${index + 1} 列</strong><span>${car.status === "repair" ? "返修中" : car.lock ? `已锁车 · ${car.lock}` : "待发车"}</span><small>${car.status === "repair" ? "输入正确编码修复" : "点击选择列车"}</small></button>`).join("")}</div><p class="game-center-feedback">${station.feedback || "首键锁车，次键送到韵母站。"}</p>`;
-  } else if (state.gameMode === "forge") {
-    const forge = modeState || createForgeState();
-    board += `<p>目标阶 ${forge.target} · 墨渍 ${forge.ink} / 3 · ${forge.feedback || "完整编码生成方块，再用方向键合成。"}</p><div class="forge-board">${forge.board.map((cell) => `<span>${cell || "·"}</span>`).join("")}</div><div class="forge-controls" aria-label="棋盘方向"><button type="button" data-forge-direction="up">↑ 上</button><button type="button" data-forge-direction="left">← 左</button><button type="button" data-forge-direction="down">↓ 下</button><button type="button" data-forge-direction="right">→ 右</button></div><p class="game-center-feedback">${forge.feedback || ""}</p>`;
-  } else if (state.gameMode === "rhythm") {
-    const rhythm = modeState || createRhythmState();
-    board += `<p>小节 ${rhythm.section} / ${rhythm.total} · 当前拍 ${rhythm.beat === 0 ? "声母" : "韵母"} · 首键命中 ${rhythm.firstHits} · 次键命中 ${rhythm.secondHits}</p><div class="rhythm-beat" aria-label="视觉节拍"><span class="${rhythm.beat === 0 ? "is-current" : ""}">1 声母</span><span class="${rhythm.beat === 1 ? "is-current" : ""}">2 韵母</span></div><div class="game-options"><button type="button" data-rhythm-option="slow">${rhythm.slow ? "慢速已开" : "开启慢速"}</button><button type="button" data-rhythm-option="muted">${rhythm.muted ? "静音中" : "开启提示音"}</button></div><p class="game-center-feedback">${rhythm.feedback || "宽判定窗；静音也可通过视觉节拍完成。"}</p>`;
-  } else if (state.gameMode === "ghost") {
-    const ghost = modeState || createGhostState(12, state.ghostTimes);
-    const deltas = ghost.deltas.length ? ` · 本局逐项差值：${ghost.deltas.map((delta) => `${delta > 0 ? "+" : ""}${delta}ms`).join(" ")}` : "";
-    board += `<p>音节 ${Math.min(ghost.index, ghost.total)} / ${ghost.total} · ${ghost.ghostTimes ? "已有昨日幽灵" : "首局将建立幽灵"}</p><div class="ghost-track"><span style="width:${(Math.min(ghost.index, ghost.total) / ghost.total) * 100}%"></span></div><p class="game-center-feedback">${ghost.feedback || "逐个完成固定音节，记录自己的节奏。"}${deltas}</p>`;
-  } else if (state.gameMode === "detective") {
-    const detective = modeState || createDetectiveState(DETECTIVE_CASE.candidates, DETECTIVE_CASE.target.code, DETECTIVE_CASE.clue);
-    board += `<p class="detective-clue">${detective.clue}</p><p>剩余步骤 ${detective.remaining} · 候选 ${detective.candidates.length}</p><div class="detective-candidates">${detective.candidates.map((candidate) => `<button type="button" data-detective-code="${candidate.code}"><strong>${candidate.character}</strong><code>${candidate.code}</code></button>`).join("")}</div><p class="game-center-feedback">${detective.feedback || "输入完整编码排除或确认候选。"}</p><p class="detective-explanation">${detective.explanation || "结案后会说明混淆键。"}</p>`;
-  }
-  gameCenterBoard.innerHTML = board;
-  gameCenterBoard.querySelectorAll("[data-city-lane]").forEach((button) => button.addEventListener("click", () => {
-    state.gameCenterState = { ...state.gameCenterState, selectedLane: Number(button.dataset.cityLane) };
-    renderGameCenter();
-  }));
-  gameCenterBoard.querySelectorAll("[data-station-column]").forEach((button) => button.addEventListener("click", () => {
-    state.gameCenterState = { ...state.gameCenterState, selected: Number(button.dataset.stationColumn) };
-    renderGameCenter();
-  }));
-  gameCenterBoard.querySelectorAll("[data-forge-direction]").forEach((button) => button.addEventListener("click", () => {
-    state.gameCenterState = forgeSlide(state.gameCenterState, button.dataset.forgeDirection);
-    renderGameCenter();
-    finishCenterIfNeeded();
-  }));
-  gameCenterBoard.querySelectorAll("[data-rhythm-option]").forEach((button) => button.addEventListener("click", () => {
-    const option = button.dataset.rhythmOption;
-    state.gameCenterState = rhythmOptions(state.gameCenterState, option, !state.gameCenterState[option]);
-    renderGameCenter();
-  }));
-}
-
 function renderQuestion() {
   character.textContent = state.question.character;
   pinyin.textContent = state.question.pinyin;
@@ -382,11 +244,6 @@ function renderQuestion() {
     modeLabel.textContent = "文章练习";
     questionCount.textContent = `第 ${Math.min(state.articleIndex + 1, ARTICLE_ITEMS.length)} / ${ARTICLE_ITEMS.length} 字`;
     renderArticle();
-  } else if (state.form === "game") {
-    modeLabel.textContent = GAME_MODES[state.gameMode];
-    questionCount.textContent = state.gameMode === "classic" ? (state.gameRunning ? "随机题目" : "准备开始") : centerStatus(state.gameCenterState);
-    if (state.gameMode === "classic") updateGameStatus();
-    else renderGameCenter();
   } else {
     modeLabel.textContent = state.practiceSource === "mistakes" ? "弱项再练" : { ordered: "顺序模式", random: "随机模式", initial: "声母模式", final: "韵母模式" }[state.mode];
     questionCount.textContent = `第 ${state.mode === "random" ? "?" : (state.index % currentItems().length) + 1} 题`;
@@ -480,126 +337,6 @@ function setFeedback(message, type = "") {
   feedback.className = `feedback${type ? ` is-${type}` : ""}`;
 }
 
-function clearGameTimer() {
-  if (state.gameTimer) window.clearInterval(state.gameTimer);
-  state.gameTimer = null;
-}
-
-function newCenterState(mode = state.gameMode) {
-  if (mode === "city") return createCityState();
-  if (mode === "station") return createStationState();
-  if (mode === "forge") return createForgeState();
-  if (mode === "rhythm") return createRhythmState();
-  if (mode === "ghost") return createGhostState(GHOST_ITEMS.length, state.ghostTimes);
-  if (mode === "detective") return createDetectiveState(DETECTIVE_CASE.candidates, DETECTIVE_CASE.target.code, DETECTIVE_CASE.clue);
-  return null;
-}
-
-function finishCenterIfNeeded() {
-  const modeState = state.gameCenterState;
-  if (!modeState || !["won", "lost", "ghost-created"].includes(modeState.status)) return false;
-  state.gameCenterRunning = false;
-  state.gameCenterPaused = false;
-  input.disabled = true;
-  if (state.gameMode === "ghost" && modeState.ghostTimes) {
-    state.ghostTimes = modeState.ghostTimes;
-    saveStored(GHOST_KEY, state.ghostTimes);
-  }
-  const message = modeState.feedback || (modeState.status === "won" ? `${GAME_MODES[state.gameMode]}完成！` : `${GAME_MODES[state.gameMode]}失败，可以重新开始。`);
-  setFeedback(message, modeState.status === "lost" ? "error" : "success");
-  renderGameCenter();
-  updateStats();
-  return true;
-}
-
-function startGameCenter() {
-  if (state.gameMode === "classic") {
-    startGame();
-    return;
-  }
-  clearGameTimer();
-  state.gameCenterState = newCenterState();
-  state.gameCenterRunning = true;
-  state.gameCenterPaused = false;
-  state.gameCenterFirstKey = "";
-  state.question = centerItem();
-  state.startedAt = Date.now();
-  state.ghostStartAt = Date.now();
-  input.disabled = false;
-  input.value = "";
-  renderGameCenter();
-  renderQuestion();
-  setFeedback(`${GAME_MODES[state.gameMode]}开始，${state.gameMode === "ghost" && state.ghostTimes ? "这次挑战昨日幽灵。" : "先输入声母键。"}`, "");
-  input.focus();
-}
-
-function selectGameMode(mode) {
-  clearGameTimer();
-  state.gameRunning = false;
-  state.gameMode = mode;
-  state.gameCenterRunning = false;
-  state.gameCenterPaused = false;
-  state.gameCenterFirstKey = "";
-  state.gameCenterState = newCenterState(mode);
-  state.question = mode === "detective" ? DETECTIVE_CASE.target : mode === "ghost" ? GHOST_ITEMS[0] : ITEMS[0];
-  gameStatus.hidden = mode !== "classic";
-  cloudPath.hidden = mode !== "classic";
-  wingInput.hidden = mode !== "classic";
-  gameAction.hidden = mode !== "classic";
-  gameCenter.hidden = false;
-  input.value = "";
-  input.disabled = true;
-  renderQuestion();
-  setFeedback(`${GAME_MODES[mode]}已准备，点击开始本模式。`, "");
-}
-
-function completeCenterAttempt(correct) {
-  if (correct) {
-    state.correct += 1;
-    state.completed += 1;
-    state.streak += 1;
-  } else state.streak = 0;
-}
-
-function handleGameCenterInput() {
-  if (!state.gameCenterRunning || state.gameCenterPaused) return;
-  input.value = input.value.toLowerCase().replace(/[^a-z;]/g, "").slice(0, 2);
-  state.gameCenterFirstKey = input.value[0] || "";
-  if (input.value.length === 1) {
-    if (state.gameMode === "city") state.gameCenterState = cityPreview(state.gameCenterState, input.value, state.gameCenterState.selectedLane || 0);
-    if (state.gameMode === "station") state.gameCenterState = stationLock(state.gameCenterState, state.gameCenterState.selected || 0, input.value);
-    if (state.gameMode === "rhythm") state.gameCenterState = rhythmBeat(state.gameCenterState, input.value, state.question.code);
-    renderGameCenter();
-    return;
-  }
-  if (input.value.length < 2) return;
-  const answer = input.value;
-  const expected = state.question.code;
-  const correct = judgeAnswer(answer, expected).correct;
-  state.startedAt ||= Date.now();
-  state.attempts += 1;
-  recordAttempt(state.question, correct);
-  completeCenterAttempt(correct);
-  if (state.gameMode === "city") state.gameCenterState = cityResolve(state.gameCenterState, correct, state.gameCenterState.selectedLane || 0);
-  else if (state.gameMode === "station") state.gameCenterState = stationResolve(state.gameCenterState, state.gameCenterState.selected || 0, correct);
-  else if (state.gameMode === "forge") state.gameCenterState = forgeAnswer(state.gameCenterState, correct);
-  else if (state.gameMode === "rhythm") state.gameCenterState = rhythmBeat(state.gameCenterState, answer[1], expected);
-  else if (state.gameMode === "ghost") state.gameCenterState = ghostRecord(state.gameCenterState, Date.now() - (state.ghostStartAt || Date.now()), correct);
-  else if (state.gameMode === "detective") state.gameCenterState = detectiveResolve(state.gameCenterState, answer);
-  input.value = "";
-  state.gameCenterFirstKey = "";
-  if (state.gameMode === "ghost" && state.gameCenterState.index < GHOST_ITEMS.length) state.question = GHOST_ITEMS[state.gameCenterState.index];
-  else if (state.gameMode === "rhythm" && !correct) state.question = state.question;
-  else if (!["detective"].includes(state.gameMode)) state.question = ITEMS[Math.floor(Math.random() * ITEMS.length)];
-  finishCenterIfNeeded();
-  if (state.gameCenterRunning) {
-    renderQuestion();
-    setFeedback(state.gameCenterState.feedback || (correct ? "正确，局面继续。" : "错误，局面已改变。"), correct ? "success" : "error");
-    input.focus();
-  }
-  updateStats();
-}
-
 function nextSingleQuestion() {
   if (state.practiceSource === "mistakes") {
     const selected = chooseWeightedMistake(activeMistakes(), Math.random());
@@ -631,47 +368,6 @@ function restartArticle() {
   renderQuestion();
   setFeedback("文章已重新开始，输入当前汉字的双拼编码。", "");
   input.focus();
-}
-
-function startGame() {
-  clearGameTimer();
-  state.form = "game";
-  state.gameMode = "classic";
-  state.gameCenterRunning = false;
-  state.gameCenterPaused = false;
-  state.gameRunning = true;
-  state.gameRemaining = CLOUD_PATH_DURATION;
-  state.gamePosition = 0;
-  state.gameStreak = 0;
-  state.gameLastInput = "";
-  state.question = ITEMS[Math.floor(Math.random() * ITEMS.length)];
-  state.startedAt = Date.now();
-  gameAction.disabled = true;
-  gameAction.textContent = "云路进行中";
-  input.disabled = false;
-  input.value = "";
-  updateWingSlots();
-  renderQuestion();
-  setFeedback("鹤行云路开始，纸鹤从第 0 格出发。", "");
-  input.focus();
-  state.gameTimer = window.setInterval(() => {
-    state.gameRemaining -= 1;
-    updateGameStatus();
-    if (cloudPathStatus(state.gamePosition, state.gameRemaining, CLOUD_PATH_LENGTH) === "lost") finishGame("lost");
-  }, 1000);
-}
-
-function finishGame(outcome) {
-  clearGameTimer();
-  state.gameRunning = false;
-  if (outcome === "lost") state.gameRemaining = 0;
-  input.disabled = true;
-  gameAction.disabled = false;
-  gameAction.textContent = "再飞一次";
-  updateWingSlots();
-  updateGameStatus();
-  setFeedback(outcome === "won" ? "抵达第 12 格，胜利！" : "45 秒结束，纸鹤未抵达第 12 格，失败。", outcome === "won" ? "success" : "error");
-  updateStats();
 }
 
 function handleCorrectAnswer() {
@@ -730,18 +426,6 @@ function handleCorrectAnswer() {
       input.focus();
       updateStats();
     }
-  } else if (state.form === "game") {
-    const move = moveCloudPath(state.gamePosition, state.gameStreak, true, CLOUD_PATH_LENGTH);
-    state.gamePosition = move.position;
-    state.gameStreak = move.streak;
-    state.question = ITEMS[Math.floor(Math.random() * ITEMS.length)];
-    input.value = "";
-    updateWingSlots();
-    renderQuestion();
-    if (cloudPathStatus(state.gamePosition, state.gameRemaining, CLOUD_PATH_LENGTH) === "won") finishGame("won");
-    else setFeedback(move.tailwind ? "顺风！额外前进 1 格。" : `前进 1 格，纸鹤到达第 ${state.gamePosition} 格。`, "success");
-    input.focus();
-    updateStats();
   } else {
     const formAtAnswer = state.form;
     setFeedback("正确！下一题准备好。", "success");
@@ -758,33 +442,18 @@ function handleCorrectAnswer() {
 
 function handleWrongAnswer(answer) {
   state.streak = 0;
-  if (state.form === "game") {
-    const move = moveCloudPath(state.gamePosition, state.gameStreak, false, CLOUD_PATH_LENGTH);
-    state.gamePosition = move.position;
-    state.gameStreak = move.streak;
-    updateGameStatus();
-    updateWingSlots();
-    setFeedback(`后退 1 格，纸鹤在第 ${state.gamePosition} 格，请重试。`, "error");
-  } else {
-    setFeedback(`再试一次：${answer} 不是正确编码。`, "error");
-  }
+  setFeedback(`再试一次：${answer} 不是正确编码。`, "error");
   input.value = "";
-  updateWingSlots();
   updateStats();
 }
 
 function handleInput() {
-  if (state.form === "game" && state.gameMode !== "classic") {
-    handleGameCenterInput();
-    return;
-  }
-  if ((state.form === "game" && !state.gameRunning) || (state.form === "course" && !state.courseRunning) || (state.form === "phrase" && !state.phraseRunning)) return;
+  if ((state.form === "course" && !state.courseRunning) || (state.form === "phrase" && !state.phraseRunning)) return;
   input.value = input.value.toLowerCase().replace(/[^a-z;]/g, "").slice(0, 2);
   if (input.value.length < 2) return;
   const answer = input.value;
   state.startedAt ||= Date.now();
   state.attempts += 1;
-  state.gameLastInput = answer;
   const correct = judgeAnswer(answer, state.question.code).correct;
   recordAttempt(state.question, correct);
   if (correct) handleCorrectAnswer();
@@ -807,37 +476,26 @@ function setMode(mode) {
 }
 
 function setForm(form) {
-  clearGameTimer();
   state.form = form;
   state.practiceSource = "normal";
-  state.gameRunning = false;
   state.courseRunning = false;
   state.phraseRunning = false;
   state.phraseFinished = false;
-  state.gameLastInput = "";
   formButtons.forEach((button) => {
     const active = button.dataset.form === form;
     button.classList.toggle("is-active", active);
     button.setAttribute("aria-pressed", String(active));
   });
-  practiceTitle.textContent = { single: "单字练习", course: "编码课程", phrase: "词组练习", article: "文章练习", game: "游戏中心" }[form];
+  practiceTitle.textContent = { single: "单字练习", course: "编码课程", phrase: "词组练习", article: "文章练习" }[form];
   singleModes.hidden = form !== "single";
   courseProgress.hidden = form !== "course";
   phraseProgress.hidden = form !== "phrase";
   articleProgress.hidden = form !== "article";
-  gameStatus.hidden = form !== "game" || state.gameMode !== "classic";
-  cloudPath.hidden = form !== "game" || state.gameMode !== "classic";
-  wingInput.hidden = form !== "game" || state.gameMode !== "classic";
-  gameCenter.hidden = form !== "game";
   articleAction.hidden = true;
   courseAction.hidden = form !== "course";
   phraseAction.hidden = form !== "phrase";
-  gameAction.hidden = form !== "game" || state.gameMode !== "classic";
-  gameAction.disabled = false;
-  gameAction.textContent = "开始鹤行云路";
-  input.disabled = form === "course" || form === "phrase" || (form === "game" && (state.gameMode === "classic" ? !state.gameRunning : !state.gameCenterRunning));
+  input.disabled = form === "course" || form === "phrase";
   input.value = "";
-  updateWingSlots();
   if (form === "single") {
     pickQuestion({ resetIndex: true });
     setFeedback("准备好了吗？输入上面的汉字编码。", "");
@@ -864,14 +522,6 @@ function setForm(form) {
     renderQuestion();
     setFeedback("文章已准备好，输入当前汉字的双拼编码。", "");
     input.focus();
-  } else if (form === "game") {
-    state.gameRemaining = CLOUD_PATH_DURATION;
-    state.gamePosition = 0;
-    state.gameStreak = 0;
-    state.gameCenterState ||= newCenterState(state.gameMode);
-    state.question = state.gameMode === "classic" ? ITEMS[0] : state.gameMode === "ghost" ? GHOST_ITEMS[state.gameCenterState?.index || 0] : state.gameMode === "detective" ? DETECTIVE_CASE.target : ITEMS[0];
-    renderQuestion();
-    setFeedback(state.gameMode === "classic" ? "点击开始鹤行云路，纸鹤从第 0 格出发。" : `${GAME_MODES[state.gameMode]}已准备，点击开始本模式。`, "");
   }
 }
 
@@ -881,28 +531,12 @@ $("#hint-toggle").addEventListener("change", renderQuestion);
 articleAction.addEventListener("click", restartArticle);
 courseAction.addEventListener("click", startCourseLesson);
 phraseAction.addEventListener("click", startPhrase);
-gameAction.addEventListener("click", startGame);
-gameCenterAction.addEventListener("click", startGameCenter);
-gameCenterPause.addEventListener("click", () => {
-  state.gameCenterPaused = !state.gameCenterPaused;
-  input.disabled = state.gameCenterPaused;
-  renderGameCenter();
-  setFeedback(state.gameCenterPaused ? "本模式已暂停，状态保持不变。" : "继续当前局面。", "");
-  if (!state.gameCenterPaused) input.focus();
-});
-gameModeButtons.forEach((button) => button.addEventListener("click", () => selectGameMode(button.dataset.gameMode)));
 retryMistakes.addEventListener("click", startMistakePractice);
 clearMistakes.addEventListener("click", clearMistakeBook);
 input.addEventListener("input", () => {
-  updateWingSlots();
   handleInput();
 });
 input.addEventListener("keydown", (event) => {
-  if (event.key === "Backspace" && state.form === "game" && state.gameMode === "city" && state.gameCenterFirstKey) {
-    state.gameCenterFirstKey = "";
-    state.gameCenterState = { ...state.gameCenterState, preview: "" };
-    renderGameCenter();
-  }
   const key = event.key.toLowerCase();
   const element = document.querySelector(`[data-key="${CSS.escape(key)}"]`);
   if (element) {

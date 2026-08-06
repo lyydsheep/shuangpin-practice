@@ -40,7 +40,6 @@
         <button class="form-button" type="button" data-form="course" aria-pressed="false">课程</button>
         <button class="form-button" type="button" data-form="phrase" aria-pressed="false">词组</button>
         <button class="form-button" type="button" data-form="article" aria-pressed="false">文章</button>
-        <button class="form-button" type="button" data-form="game" aria-pressed="false">游戏中心</button>
       </section>
 
       <section class="stats" aria-label="练习成绩">
@@ -130,35 +129,7 @@
             <div class="article-track" aria-hidden="true"><span id="article-progress-bar"></span></div>
             <div id="article-text" class="article-text" aria-label="当前文章"></div>
           </div>
-          <div id="game-status" class="game-status" role="status" aria-live="polite" hidden>
-            <div><span>云路</span><strong><span id="game-position">0</span> / 12</strong><small>格</small></div>
-            <div><span>剩余时间</span><strong id="game-time">45</strong><small>秒</small></div>
-            <div><span>连击</span><strong id="game-streak">0</strong><small>次</small></div>
-          </div>
-          <div id="cloud-path" class="cloud-path" aria-label="12 格云路" hidden></div>
-          <div id="wing-input" class="wing-input" aria-label="双键输入状态" hidden>
-            <div id="initial-wing" class="wing-slot"><span>声母翼</span><strong id="initial-key">—</strong></div>
-            <div class="wing-join" aria-hidden="true">→</div>
-            <div id="final-wing" class="wing-slot"><span>韵母翼</span><strong id="final-key">—</strong></div>
-          </div>
-          <div id="game-center" class="game-center" hidden>
-            <div class="game-mode-tabs" role="group" aria-label="游戏中心模式">
-              <button type="button" data-game-mode="classic" aria-pressed="true">鹤行云路</button>
-              <button type="button" data-game-mode="city" aria-pressed="false">A 字城守夜</button>
-              <button type="button" data-game-mode="station" aria-pressed="false">B 调度站</button>
-              <button type="button" data-game-mode="forge" aria-pressed="false">C 铸字坊</button>
-              <button type="button" data-game-mode="rhythm" aria-pressed="false">D 鹤弦二拍</button>
-              <button type="button" data-game-mode="ghost" aria-pressed="false">E 昨日纸鹤</button>
-              <button type="button" data-game-mode="detective" aria-pressed="false">F 侦探社</button>
-            </div>
-            <div id="game-center-board" class="game-center-board" role="region" aria-live="polite" aria-label="当前游戏局面"></div>
-            <div class="game-center-actions">
-              <button id="game-center-action" class="action-button" type="button">开始本模式</button>
-              <button id="game-center-pause" class="text-button" type="button" hidden>暂停</button>
-            </div>
-          </div>
           <button id="article-action" class="action-button" type="button" hidden>重新开始文章</button>
-          <button id="game-action" class="action-button" type="button" hidden>开始鹤行云路</button>
           <div class="prompt-card" aria-live="polite">
             <span class="prompt-label">请输入这个字的双拼编码</span>
             <strong class="character" id="character">的</strong>
